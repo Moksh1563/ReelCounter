@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reports screen -->
+    <string name="reports_title">Reports</string>
+    <string name="reports_range_week">Week</string>
+    <string name="reports_range_month">Month</string>
+    <string name="reports_range_quarter">3 Months</string>
+    <string name="reports_total_reels">Total reels</string>
+    <string name="reports_daily_average">Daily average</string>
+    <string name="reports_total_watch_time">Watch time</string>
+    <string name="reports_avg_watch_time">Avg per day</string>
+    <string name="reports_last_n_days">Last %1$d days</string>
+    <string name="reports_reels_per_day">reels per day</string>
+    <string name="reports_daily_chart">Reels per day</string>
+    <string name="reports_weekly_chart">Reels per week</string>
+    <string name="reports_chart_tap_hint">Tap a bar to open that day</string>
+    <string name="reports_app_share">Share by app</string>
+    <string name="reports_reels">reels</string>
+    <string name="reports_peak_hours">Peak hours</string>
+    <string name="reports_insights">Insights</string>
+    <string name="reports_legend_value">%1$d · %2$d%%</string>
+    <string name="reports_empty_title">No reels yet</string>
+    <string name="reports_empty_message">Nothing was counted in this period. Turn on the tracker and scroll some reels to see reports here.</string>
+
+    <!-- Insights -->
+    <string name="reports_insight_best_title">Best day</string>
+    <string name="reports_insight_best_detail">%1$s, only %2$d reels</string>
+    <string name="reports_insight_worst_title">Heaviest day</string>
+    <string name="reports_insight_worst_detail">%1$s, %2$d reels</string>
+    <string name="reports_insight_streak_title">Under-limit streak</string>
+    <plurals name="reports_insight_streak_detail">
+        <item quantity="one">%1$d day at or under %2$d reels</item>
+        <item quantity="other">%1$d days in a row at or under %2$d reels</item>
+    </plurals>
+    <string name="reports_insight_streak_none">Today is over your limit of %1$d reels</string>
+    <string name="reports_insight_over_title">Days over limit</string>
+    <string name="reports_insight_over_detail">%1$d of %2$d days went past %3$d reels</string>
+    <string name="reports_insight_trend_title">Trend</string>
+    <string name="reports_insight_trend_up">%1$d%% more than the previous %2$d days (%3$d reels)</string>
+    <string name="reports_insight_trend_down">%1$d%% fewer than the previous %2$d days (%3$d reels)</string>
+    <string name="reports_insight_trend_same">About the same as the previous %1$d days (%2$d reels)</string>
+    <string name="reports_insight_trend_new">No data for the previous %1$d days to compare with</string>
+    <string name="reports_insight_top_app_title">Most watched</string>
+    <string name="reports_insight_top_app_detail">%1$s %2$s, %3$d reels (%4$d%%)</string>
+    <string name="reports_insight_hour_title">Busiest hour</string>
+    <string name="reports_insight_hour_detail">%1$s, %2$d reels in this period</string>
+    <string name="reports_insight_time_title">Time spent</string>
+    <plurals name="reports_equiv_movies">
+        <item quantity="one">≈ %1$s, about %2$d movie</item>
+        <item quantity="other">≈ %1$s, about %2$d movies</item>
+    </plurals>
+    <plurals name="reports_equiv_episodes">
+        <item quantity="one">≈ %1$s, about %2$d sitcom episode</item>
+        <item quantity="other">≈ %1$s, about %2$d sitcom episodes</item>
+    </plurals>
+    <plurals name="reports_equiv_songs">
+        <item quantity="one">≈ %1$s, about %2$d song</item>
+        <item quantity="other">≈ %1$s, about %2$d songs</item>
+    </plurals>
+
+    <!-- History screen -->
+    <string name="reports_history_title">History</string>
+    <string name="reports_history_month_total">%1$d reels</string>
+    <string name="reports_history_over_limit">Over limit</string>
+    <string name="reports_history_empty_title">No history yet</string>
+    <string name="reports_history_empty_message">Days you scroll reels or shorts will show up here.</string>
+
+    <!-- Day detail screen -->
+    <string name="reports_back">Back</string>
+    <string name="reports_day_reels">Reels</string>
+    <string name="reports_day_watch_time">Watch time</string>
+    <string name="reports_day_sessions">Sessions</string>
+    <string name="reports_day_first_reel">First reel</string>
+    <string name="reports_day_last_reel">Last reel</string>
+    <string name="reports_day_of_limit">of %1$d limit</string>
+    <string name="reports_day_no_limit">No daily limit</string>
+    <string name="reports_day_vs_limit">Daily limit</string>
+    <string name="reports_day_limit_under">%1$d left of %2$d</string>
+    <string name="reports_day_limit_over">%1$d over your limit of %2$d</string>
+    <string name="reports_day_by_app">By app</string>
+    <string name="reports_day_hourly">By hour</string>
+    <string name="reports_day_none">–</string>
+    <string name="reports_day_empty_title">Nothing counted</string>
+    <string name="reports_day_empty_message">No reels were recorded on this day.</string>
+</resources>

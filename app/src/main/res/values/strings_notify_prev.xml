@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily summary wording used when the summary runs shortly after midnight and covers the previous day. -->
+    <string name="notify_summary_prev_text">Yesterday: %1$d reels · %2$s</string>
+    <string name="notify_summary_prev_none_title">No reels yesterday 🎉</string>
+    <string name="notify_summary_prev_none_text">You didn\'t scroll a single reel yesterday. Nice work!</string>
+</resources>

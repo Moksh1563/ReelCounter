@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Channels -->
+    <string name="notify_channel_limits">Daily limit</string>
+    <string name="notify_channel_limits_desc">Alerts when you reach your daily reel limit</string>
+    <string name="notify_channel_summary">Daily summary</string>
+    <string name="notify_channel_summary_desc">An end-of-day recap of how many reels you watched</string>
+    <string name="notify_channel_milestones">Milestones</string>
+    <string name="notify_channel_milestones_desc">Quiet updates every few reels</string>
+
+    <!-- Limit alert -->
+    <string name="notify_limit_title">You\'ve hit your limit: %1$d reels today</string>
+    <string name="notify_limit_text">Time watched today: %1$s. Maybe take a break?</string>
+    <string name="notify_limit_text_no_time">Your daily limit is %1$d. Maybe take a break?</string>
+
+    <!-- Milestone -->
+    <string name="notify_milestone_title">%1$d reels so far today</string>
+    <string name="notify_milestone_text">Time watched today: %1$s</string>
+
+    <!-- Daily summary -->
+    <string name="notify_summary_title">Your daily summary</string>
+    <string name="notify_summary_text">Today: %1$d reels · %2$s</string>
+    <string name="notify_summary_none_title">No reels today 🎉</string>
+    <string name="notify_summary_none_text">You didn\'t scroll a single reel today. Nice work!</string>
+    <string name="notify_summary_app_line">%1$s %2$s: %3$d</string>
+    <string name="notify_summary_vs_more">+%1$d vs yesterday</string>
+    <string name="notify_summary_vs_less">-%1$d vs yesterday</string>
+    <string name="notify_summary_vs_same">Same as yesterday</string>
+    <string name="notify_summary_over_limit">Over your limit of %1$d</string>
+</resources>

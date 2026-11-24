@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_off">Off</string>
+    <string name="ui_dash">—</string>
+    <string name="ui_seconds_short">%1$ds</string>
+
+    <!-- Navigation -->
+    <string name="ui_nav_today">Today</string>
+    <string name="ui_nav_reports">Reports</string>
+    <string name="ui_nav_history">History</string>
+    <string name="ui_nav_settings">Settings</string>
+
+    <!-- Today -->
+    <string name="ui_today_title">Today</string>
+    <string name="ui_today_by_app">By app</string>
+    <string name="ui_today_through_day">Through the day</string>
+    <string name="ui_today_compare">How today compares</string>
+    <string name="ui_today_open_details">See full day details</string>
+    <string name="ui_today_empty_title">No reels yet today</string>
+    <string name="ui_today_empty_message">Reels, Shorts, TikToks, Facebook Reels and Snapchat Spotlight videos you scroll through will show up here.</string>
+
+    <string name="ui_hero_reels_today">reels today</string>
+    <string name="ui_hero_no_limit">No daily limit set</string>
+    <string name="ui_hero_left">%1$d left of your %2$d limit</string>
+    <string name="ui_hero_limit_reached">Daily limit of %1$d reached</string>
+    <string name="ui_hero_over_limit">%1$d over your %2$d limit</string>
+    <string name="ui_live_watching">Live: watching %1$s %2$s</string>
+
+    <string name="ui_stat_time_watched">Time watched</string>
+    <string name="ui_stat_sessions">Sessions</string>
+    <string name="ui_stat_avg_per_reel">Avg per reel</string>
+    <string name="ui_stat_first_reel">First reel</string>
+    <string name="ui_stat_last_reel">Last at %1$s</string>
+
+    <string name="ui_hourly_peak">Busiest hour: %1$s (%2$d reels)</string>
+    <string name="ui_hourly_none">Nothing watched yet today.</string>
+
+    <string name="ui_compare_yesterday">vs yesterday (%1$d)</string>
+    <string name="ui_compare_week">vs 7-day average (%1$d/day)</string>
+    <string name="ui_compare_week_none">A 7-day average appears once there is more history.</string>
+    <string name="ui_compare_more">%1$d more reels</string>
+    <string name="ui_compare_fewer">%1$d fewer reels</string>
+    <string name="ui_compare_same">About the same</string>
+
+    <!-- Setup card -->
+    <string name="ui_setup_title">Turn on reel tracking</string>
+    <string name="ui_setup_body">Reel Counter uses Android\'s accessibility service to notice when a short-video feed is on screen and when you swipe to the next video. That is the only way an app can count reels without root.</string>
+    <string name="ui_setup_point_detect">Only reacts inside Instagram, YouTube, TikTok, Facebook and Snapchat</string>
+    <string name="ui_setup_point_private">All data stays on your phone. No internet, no accounts</string>
+    <string name="ui_setup_point_nothing_stored">No screen content is saved, only a count and a timestamp</string>
+    <string name="ui_setup_steps">In Settings open Accessibility → Installed apps (or Downloaded apps) → Reel Counter, then switch it on.</string>
+    <string name="ui_setup_open_settings">Open accessibility settings</string>
+    <string name="ui_setup_restricted_title">Switch greyed out or \"Restricted setting\"?</string>
+    <string name="ui_setup_restricted_body">Android 13+ blocks accessibility for apps installed outside the Play Store. Open App info, tap the ⋮ menu in the top corner, choose \"Allow restricted settings\", then try again.</string>
+    <string name="ui_setup_open_app_info">Open app info</string>
+
+    <!-- Settings -->
+    <string name="ui_settings_title">Settings</string>
+    <string name="ui_settings_group_permissions">Permissions</string>
+    <string name="ui_settings_group_limit">Daily limit</string>
+    <string name="ui_settings_group_apps">Tracked apps</string>
+    <string name="ui_settings_group_alerts">Notifications</string>
+    <string name="ui_settings_group_overlay">Floating counter</string>
+    <string name="ui_settings_overlay">Show count over apps</string>
+    <string name="ui_settings_overlay_desc">A small bubble with today\'s total from all apps. Drag it anywhere; it turns red past your limit.</string>
+    <string name="ui_settings_overlay_in_feed">While watching reels</string>
+    <string name="ui_settings_overlay_always">Always</string>
+    <string name="ui_settings_group_data">Your data</string>
+    <string name="ui_settings_group_about">About</string>
+
+    <string name="ui_settings_accessibility">Reel tracking</string>
+    <string name="ui_settings_accessibility_on">Accessibility service is on</string>
+    <string name="ui_settings_accessibility_off">Off. Reels are not being counted</string>
+    <string name="ui_settings_enable">Enable</string>
+    <string name="ui_settings_notifications">Notifications</string>
+    <string name="ui_settings_notifications_on">Allowed</string>
+    <string name="ui_settings_notifications_off">Needed for limit alerts and daily summaries</string>
+    <string name="ui_settings_allow">Allow</string>
+
+    <string name="ui_settings_daily_limit">Reels per day</string>
+    <string name="ui_settings_daily_limit_desc">Slide to 0 to turn the limit off</string>
+
+    <string name="ui_settings_limit_alert">Limit alert</string>
+    <string name="ui_settings_limit_alert_desc">Notify once when you reach %1$d reels</string>
+    <string name="ui_settings_limit_alert_no_limit">Set a daily limit first</string>
+    <string name="ui_settings_daily_summary">Daily summary</string>
+    <string name="ui_settings_daily_summary_desc">A recap of the day compared with yesterday</string>
+    <string name="ui_settings_summary_time">Send at</string>
+    <string name="ui_settings_milestone">Milestones</string>
+    <string name="ui_settings_milestone_desc">A quiet nudge every few reels</string>
+    <string name="ui_settings_every_n">Every %1$d</string>
+
+    <string name="ui_settings_export">Export CSV</string>
+    <string name="ui_settings_export_desc">%1$d reels and all watch sessions</string>
+    <string name="ui_settings_export_chooser">Share export</string>
+    <string name="ui_settings_export_failed">Could not export data</string>
+    <string name="ui_settings_clear">Clear all data</string>
+    <string name="ui_settings_clear_desc">Delete every counted reel and session</string>
+    <string name="ui_settings_clear_confirm_title">Clear all data?</string>
+    <string name="ui_settings_clear_confirm_body">This permanently deletes %1$d counted reels and all watch history. Settings are kept. This cannot be undone.</string>
+    <string name="ui_settings_clear_confirm">Delete</string>
+    <string name="ui_settings_cleared">All data cleared</string>
+
+    <string name="ui_settings_privacy_title">All data stays on your phone</string>
+    <string name="ui_settings_privacy_body">Reel Counter has no internet permission and no accounts. It only stores which app, when, and for how long. Never what you watched.</string>
+    <string name="ui_settings_version">Version %1$s</string>
+    <string name="ui_export_subject">Reel Counter export</string>
+</resources>

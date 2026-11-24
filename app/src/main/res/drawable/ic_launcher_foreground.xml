@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Phone outline: outer rounded rect with the screen cut out. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,27h18a6,6 0,0 1,6 6v42a6,6 0,0 1,-6 6h-18a6,6 0,0 1,-6 -6v-42a6,6 0,0 1,6 -6z M37,33v42h22v-42z" />
+    <!-- Play triangle. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44,46L55,54L44,62z" />
+    <!-- Tally / counter marks. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M68,46h2.5v16h-2.5z M72.5,46h2.5v16h-2.5z M77,46h2.5v16h-2.5z" />
+</vector>

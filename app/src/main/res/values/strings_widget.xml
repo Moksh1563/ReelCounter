@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Reels today</string>
+    <string name="widget_description">Shows how many reels and shorts you have watched today and your progress toward the daily limit.</string>
+    <string name="widget_reels_today">reels today</string>
+    <string name="widget_watched">%1$s watched</string>
+    <string name="widget_watched_limit">%1$s watched · limit %2$d</string>
+</resources>
