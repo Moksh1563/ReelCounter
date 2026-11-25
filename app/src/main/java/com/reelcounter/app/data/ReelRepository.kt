@@ -2,6 +2,7 @@ package com.reelcounter.app.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.reelcounter.app.service.LandingPolicy
 import kotlinx.coroutines.flow.Flow
 
 /** Single entry point for reading and writing reel data. Obtain via [ReelRepository.get]. */
@@ -19,6 +20,30 @@ class ReelRepository private constructor(context: Context) {
                 app = app.name,
             )
         )
+
+    /**
+     * Records the reels for one landing and returns how many were recorded (see LandingPolicy).
+     * A fingerprint is marked seen even on a [revisit], so a later visit is recognised too.
+     * Seen-check and insert happen in one transaction, so two landings can't both count it.
+     */
+    suspend fun recordLanding(
+        app: TrackedApp,
+        timestamp: Long,
+        fingerprint: String?,
+        fallbackNewReels: Int,
+        skipped: Int,
+        revisit: Boolean,
+    ): Int = db.withTransaction {
+        val day = Days.keyOf(timestamp)
+        val alreadySeen = fingerprint != null &&
+            dao.insertSeen(SeenReel(day = day, app = app.name, fingerprint = fingerprint)) == -1L
+        val n = LandingPolicy.reelsToRecord(fingerprint, alreadySeen, fallbackNewReels, revisit, skipped)
+        repeat(n) { recordReel(app, timestamp) }
+        n
+    }
+
+    /** Deletes fingerprints from days before [today]; they only dedupe within a day. */
+    suspend fun pruneSeen(today: String) = dao.pruneSeenBefore(today)
 
     /**
      * Stores a watch session. Sessions that cross midnight are split so each
@@ -67,6 +92,7 @@ class ReelRepository private constructor(context: Context) {
         db.withTransaction {
             dao.deleteAllViews()
             dao.deleteAllSessions()
+            dao.deleteAllSeen()
         }
     }
 

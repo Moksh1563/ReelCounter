@@ -9,12 +9,18 @@ class ReelCounterEngineTest {
     private val ig = TrackedApp.INSTAGRAM
     private val engine = ReelCounterEngine()
     private var now = 1_000_000L
+    /** Reels the position-based fallback says are new (used when no fingerprint is readable). */
     private var counted = 0
+
+    /** Every time a reel came to rest on screen, new or not. */
+    private val landings = mutableListOf<EngineAction.ReelLanded>()
 
     // ---- helpers -----------------------------------------------------------------
 
     private fun run(actions: List<EngineAction>) {
-        counted += actions.count { it is EngineAction.CountReel }
+        val landed = actions.filterIsInstance<EngineAction.ReelLanded>()
+        landings += landed
+        counted += landed.sumOf { it.newReels }
     }
 
     private fun advance(ms: Long = 2_000L) {
@@ -289,6 +295,128 @@ class ReelCounterEngineTest {
         settle(0, deltaY = -20000) // tap the tab: scroll to top, same list
         swipe(0, 1)
         assertEquals(11, counted)
+    }
+
+    // ---- landings (every reel shown, so the service can fingerprint it) -----------
+
+    @Test
+    fun `opening the feed reports a landing`() {
+        enterFeed()
+        assertEquals(1, landings.size)
+        assertEquals(1, landings.last().newReels)
+    }
+
+    @Test
+    fun `scrolling back up reports a landing with no new reels`() {
+        enterFeed()
+        swipe(0, 1)
+        swipe(1, 0)
+        assertEquals(3, landings.size)
+        assertEquals(0, landings.last().newReels)
+        assertEquals(true, landings.last().revisit)
+    }
+
+    @Test
+    fun `scrolling down again over passed reels is a revisit`() {
+        enterFeed()
+        swipe(0, 1)
+        swipe(1, 2)
+        swipe(2, 1)
+        swipe(1, 2)
+        assertEquals(true, landings.last().revisit)
+        swipe(2, 3)
+        assertEquals(false, landings.last().revisit)
+    }
+
+    @Test
+    fun `scrolling up past the reel the feed opened on is not a revisit`() {
+        enterFeed() // opened at index 5, e.g. from a profile grid
+        settle(5, deltaY = 0)
+        swipe(5, 4) // reel 4 was never shown
+        assertEquals(false, landings.last().revisit)
+        assertEquals(0, landings.last().newReels) // position alone can't tell; the fingerprint decides
+    }
+
+    @Test
+    fun `a fast swipe over several reels reports the ones passed over`() {
+        enterFeed()
+        swipe(0, 1)
+        settle(3, deltaY = 4000) // throttled events: jumped from 1 to 3
+        assertEquals(2, landings.last().newReels)
+        assertEquals(1, landings.last().skipped)
+    }
+
+    @Test
+    fun `offset feeds mark scrolling back as a revisit`() {
+        enterFeed()
+        offsetPage(+1)
+        offsetPage(-1)
+        assertEquals(true, landings.last().revisit)
+        offsetPage(-1) // above the entry reel: never shown
+        assertEquals(false, landings.last().revisit)
+    }
+
+    @Test
+    fun `a reloaded feed first reported on its entry reel counts that reel and is not a revisit`() {
+        enterFeed()
+        repeat(7) { swipe(it, it + 1) }
+        leaveApp()
+        advance(60_000)
+        enterFeed()
+        val before = counted
+        settle(0, deltaY = 0) // reloaded feed, first event is a layout event on reel 0
+        assertEquals(before + 1, counted)
+        assertEquals(false, landings.last().revisit)
+    }
+
+    @Test
+    fun `a restored feed remembers which reels were passed`() {
+        enterFeed()
+        repeat(4) { swipe(it, it + 1) }
+        leaveApp()
+        advance(60_000)
+        enterFeed()
+        swipe(4, 3)
+        assertEquals(true, landings.last().revisit)
+    }
+
+    @Test
+    fun `returning to the app reports a landing even when the reel may be restored`() {
+        enterFeed()
+        swipe(0, 1)
+        leaveApp()
+        advance(60_000)
+        landings.clear()
+        enterFeed()
+        assertEquals(1, landings.size)
+        assertEquals(0, landings.last().newReels)
+    }
+
+    @Test
+    fun `settling again on the same reel is not a new landing`() {
+        enterFeed()
+        swipe(0, 1)
+        val before = landings.size
+        settle(1, deltaY = 0)
+        settle(1, deltaY = 0)
+        assertEquals(before, landings.size)
+    }
+
+    @Test
+    fun `a layout event on the entry reel is not a landing`() {
+        enterFeed()
+        settle(0, deltaY = 0)
+        assertEquals(1, landings.size)
+    }
+
+    @Test
+    fun `offset feeds report a landing for every page, up or down`() {
+        enterFeed()
+        offsetPage(+1)
+        offsetPage(-1)
+        assertEquals(3, landings.size)
+        assertEquals(listOf(1, 1, 0), landings.map { it.newReels })
+        assertEquals(listOf(false, false, true), landings.map { it.revisit })
     }
 
     // ---- sessions ----------------------------------------------------------------

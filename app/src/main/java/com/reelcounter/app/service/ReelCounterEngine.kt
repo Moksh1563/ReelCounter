@@ -6,8 +6,21 @@ import kotlin.math.sign
 
 /** Something the service must persist as a result of feeding the engine an input. */
 sealed interface EngineAction {
-    /** One more short video was shown. */
-    data class CountReel(val app: TrackedApp, val timestamp: Long) : EngineAction
+    /**
+     * A reel came to rest on screen: on entering the feed, or after any page change up or down.
+     * The service fingerprints the reel on screen and counts it once per day. [newReels] is the
+     * position-based answer (0..n, may include a retroactive entry reel), used only when no
+     * fingerprint can be read.
+     */
+    data class ReelLanded(
+        val app: TrackedApp,
+        val timestamp: Long,
+        val newReels: Int,
+        /** Reels passed over without stopping (fast swipe); counted alongside a fingerprinted landing. */
+        val skipped: Int = 0,
+        /** The reel is one this session already passed (scrolled back to): it never counts. */
+        val revisit: Boolean = false,
+    ) : EngineAction
 
     /** A watch session finished. [end] is the last moment the feed was known to be on screen. */
     data class EndSession(
@@ -127,8 +140,8 @@ class ReelCounterEngine(
         val out = ArrayList<EngineAction>(1)
         if (!inFeed || sessionApp != app) return out
         touch(now)
-        // The high-water mark already prevents double counting, so scroll counts are not debounced.
-        repeat(newReels(input)) { countNow(out, app, now) }
+        // The visited range already prevents double counting, so scroll counts are not debounced.
+        move(input)?.let { land(out, app, now, it) }
         return out
     }
 
@@ -181,8 +194,10 @@ class ReelCounterEngine(
             pos.resumeFrom = last
             // Offset-only feeds have no absolute position: assume the reel was restored.
             pos.maxPage = last.pagesAhead
+            pos.minPage = last.pagesBehind
+            land(out, app, now, Move(newReels = 0))
         } else {
-            tryCount(out, app, now)
+            land(out, app, now, Move(newReels = if (debounced(app, now)) 0 else 1))
         }
     }
 
@@ -195,11 +210,12 @@ class ReelCounterEngine(
         val p = pos
         val carried = p.resumeFrom
         val pagesAhead = p.maxPage - p.pagePos
+        val pagesBehind = p.minPage - p.pagePos
         recent[app] = if (p.entryPending && carried != null && p.maxIndex == NO_INDEX) {
             // A resumed session that never learned its position: keep what the last one knew.
-            carried.copy(endedAt = endedAt, pagesAhead = pagesAhead)
+            carried.copy(endedAt = endedAt, pagesAhead = pagesAhead, pagesBehind = pagesBehind)
         } else {
-            Recent(endedAt, p.maxIndex, p.lastIndex, pagesAhead)
+            Recent(endedAt, p.minIndex, p.maxIndex, p.lastIndex, pagesAhead, pagesBehind)
         }
         sessionApp = null
         inFeed = false
@@ -213,22 +229,26 @@ class ReelCounterEngine(
         if (now > lastFeedEvent) lastFeedEvent = now
     }
 
-    private fun tryCount(out: MutableList<EngineAction>, app: TrackedApp, now: Long) {
-        val last = lastCountAt[app]
-        if (last != null && now - last in 0L until debounceMs) return
-        countNow(out, app, now)
+    /** True when [app] counted a reel less than [debounceMs] ago (entry count only). */
+    private fun debounced(app: TrackedApp, now: Long): Boolean {
+        val last = lastCountAt[app] ?: return false
+        return now - last in 0L until debounceMs
     }
 
-    private fun countNow(out: MutableList<EngineAction>, app: TrackedApp, now: Long) {
-        lastCountAt[app] = now
-        sessionReels++
-        out += EngineAction.CountReel(app, now)
+    private fun land(out: MutableList<EngineAction>, app: TrackedApp, now: Long, move: Move) {
+        if (move.newReels > 0) {
+            lastCountAt[app] = now
+            sessionReels += move.newReels
+        }
+        out += EngineAction.ReelLanded(app, now, move.newReels, move.skipped.coerceAtLeast(0), move.revisit)
     }
 
     // ---------------------------------------------------------------- position
 
     /**
-     * Returns how many NEW reels [s] reveals (0 = none).
+     * Returns the reel that came to rest because of [s], or null when no different reel did
+     * (mid-swipe, same reel settling again). Positions inside the range already visited this
+     * session are revisits; positions above it were never shown (new by fingerprint only).
      *
      * 1. Index based (RecyclerView / ViewPager2 report from/to indices): a page is "settled"
      *    when fromIndex == toIndex. Mid-swipe events (from != to) are ignored so an aborted swipe
@@ -238,10 +258,10 @@ class ReelCounterEngine(
      *    accumulated movement crosses half a page the page position moves by one in that
      *    direction.
      */
-    private fun newReels(s: ScrollInput): Int =
-        if (s.fromIndex >= 0 && s.toIndex >= 0 && s.itemCount != 0) indexNewReels(s) else offsetNewReels(s)
+    private fun move(s: ScrollInput): Move? =
+        if (s.fromIndex >= 0 && s.toIndex >= 0 && s.itemCount != 0) indexMove(s) else offsetMove(s)
 
-    private fun indexNewReels(s: ScrollInput): Int {
+    private fun indexMove(s: ScrollInput): Move? {
         val p = pos
         p.accumulated = 0
         p.lastScrollY = NO_INDEX
@@ -260,7 +280,7 @@ class ReelCounterEngine(
         val position = when {
             settled -> s.fromIndex
             p.trackFromIndex -> s.fromIndex
-            else -> return 0
+            else -> return null
         }
         val listShrank = s.itemCount > 0 && p.lastItemCount > 0 && s.itemCount < p.lastItemCount
         if (s.itemCount > 0) p.lastItemCount = s.itemCount
@@ -270,30 +290,51 @@ class ReelCounterEngine(
         if (p.maxIndex == NO_INDEX) return seed(position, s.scrollDeltaY, fromTracking = !settled)
         if (previous != NO_INDEX && previous - position > MAX_INDEX_JUMP && listShrank) {
             // The list was replaced (pull to refresh): the reel shown is new; start over.
+            p.minIndex = position
             p.maxIndex = position
-            return 1
+            return Move(newReels = 1)
         }
-        if (position <= p.maxIndex) return 0
-        // Throttled events can skip pages; cap so a list reload doesn't inflate the count.
-        val fresh = (position - p.maxIndex).coerceAtMost(MAX_INDEX_JUMP)
-        p.maxIndex = position
-        return fresh
+        if (position == previous) return null
+        return stepTo(position, p.minIndex, p.maxIndex)
+    }
+
+    /**
+     * Landing on [position] when [lo]..[hi] were already visited: inside is a revisit, above is a
+     * reel never shown (position can't tell if it is new), below is new. Widens the range.
+     */
+    private fun stepTo(position: Int, lo: Int, hi: Int): Move {
+        val p = pos
+        p.minIndex = minOf(lo, position)
+        p.maxIndex = maxOf(hi, position)
+        return when {
+            position in lo..hi -> Move(newReels = 0, revisit = true)
+            position < lo -> Move(newReels = 0)
+            else -> {
+                // Throttled events can skip pages; cap so a list reload doesn't inflate the count.
+                val fresh = (position - hi).coerceAtMost(MAX_INDEX_JUMP)
+                Move(newReels = fresh, skipped = fresh - 1)
+            }
+        }
     }
 
     /**
      * First known pager position of the session. Works out which reel the session started on
-     * (the "entry" reel, already counted unless [Position.entryPending]) and returns the new reels.
+     * (the "entry" reel, already reported) and what the move to [position] means.
      */
-    private fun seed(position: Int, deltaY: Int, fromTracking: Boolean): Int {
+    private fun seed(position: Int, deltaY: Int, fromTracking: Boolean): Move? {
         val p = pos
         val entry = entryIndex(position, deltaY, fromTracking)
         p.firstFrom = NO_INDEX
         p.firstTo = NO_INDEX
-        val gained = (position - entry).coerceIn(0, MAX_INDEX_JUMP)
 
         if (!p.entryPending) {
-            p.maxIndex = maxOf(entry, position)
-            return gained
+            if (position == entry) {
+                // Still on the entry reel (layout event): its landing was already reported.
+                p.minIndex = entry
+                p.maxIndex = entry
+                return null
+            }
+            return stepTo(position, entry, entry)
         }
         p.entryPending = false
         val last = p.resumeFrom
@@ -301,14 +342,20 @@ class ReelCounterEngine(
         val restored = last == null || last.lastIndex == NO_INDEX ||
             abs(entry - last.lastIndex) <= RESTORE_TOLERANCE
         if (restored) {
-            // Same feed as before: keep its high-water mark; only reels past it are new.
-            val base = maxOf(entry, last?.maxIndex ?: NO_INDEX)
-            p.maxIndex = maxOf(base, position)
-            return (position - base).coerceIn(0, MAX_INDEX_JUMP)
+            // Same feed as before: it keeps the range visited before leaving.
+            val lo = if (last != null && last.minIndex != NO_INDEX) minOf(entry, last.minIndex) else entry
+            val hi = maxOf(entry, last?.maxIndex ?: NO_INDEX)
+            if (position == entry) {
+                p.minIndex = lo
+                p.maxIndex = hi
+                return null
+            }
+            return stepTo(position, lo, hi)
         }
-        // Reloaded feed: the entry reel is new too.
-        p.maxIndex = maxOf(entry, position)
-        return 1 + gained
+        // Reloaded feed: the range starts over and the entry reel is new too (fallback count).
+        // Never a revisit, even when the first known position is the entry reel itself.
+        val step = stepTo(position, entry, entry)
+        return Move(newReels = 1 + step.newReels, skipped = step.skipped, revisit = false)
     }
 
     /** Which reel the session was on before the first known [position]. */
@@ -333,7 +380,7 @@ class ReelCounterEngine(
         }
     }
 
-    private fun offsetNewReels(s: ScrollInput): Int {
+    private fun offsetMove(s: ScrollInput): Move? {
         val p = pos
         val delta = when {
             s.scrollDeltaY != ScrollInput.UNDEFINED && s.scrollDeltaY != 0 -> s.scrollDeltaY
@@ -341,19 +388,27 @@ class ReelCounterEngine(
             else -> 0
         }
         if (s.scrollY >= 0) p.lastScrollY = s.scrollY
-        if (delta == 0 || s.pageHeight <= 0) return 0
+        if (delta == 0 || s.pageHeight <= 0) return null
 
         p.accumulated += delta
         val threshold = (s.pageHeight * PAGE_FRACTION).toInt().coerceAtLeast(1)
-        if (abs(p.accumulated) < threshold) return 0
+        if (abs(p.accumulated) < threshold) return null
         val step = if (p.accumulated > 0) 1 else -1
         p.accumulated -= step * s.pageHeight
         // A huge jump (list reset, many pages at once) moves one page; start fresh.
         if (abs(p.accumulated) >= threshold) p.accumulated = 0
         p.pagePos += step
-        if (p.pagePos <= p.maxPage) return 0
-        p.maxPage = p.pagePos
-        return 1
+        return when {
+            p.pagePos > p.maxPage -> {
+                p.maxPage = p.pagePos
+                Move(newReels = 1)
+            }
+            p.pagePos < p.minPage -> {
+                p.minPage = p.pagePos
+                Move(newReels = 0) // above anything shown: the fingerprint decides
+            }
+            else -> Move(newReels = 0, revisit = true)
+        }
     }
 
     /** +1 down the feed, -1 up, 0 unknown. -1 is the platform's "undefined" marker, not a move. */
@@ -362,20 +417,27 @@ class ReelCounterEngine(
 
     // ---------------------------------------------------------------- state holders
 
-    /** How a session ended: when, the furthest and last pager positions, offset pages ahead. */
+    /** A reel came to rest: position-based new reels, reels passed over, and whether it was passed before. */
+    private data class Move(val newReels: Int, val skipped: Int = 0, val revisit: Boolean = false)
+
+    /** How a session ended: when, the visited range and last pager position, offset pages around the last reel. */
     private data class Recent(
         val endedAt: Long,
+        val minIndex: Int,
         val maxIndex: Int,
         val lastIndex: Int,
         /** Offset feeds: furthest reel reached, in pages below the reel shown at the end. */
         val pagesAhead: Int,
+        /** Offset feeds: highest reel reached, in pages above the reel shown at the end (<= 0). */
+        val pagesBehind: Int,
     )
 
     /** Per-session feed position. Mutable for speed, but only ever reset by replacing it. */
     private class Position {
         /** Current pager position, or [NO_INDEX] until the first settled position is known. */
         var lastIndex = NO_INDEX
-        /** Furthest pager position reached; only positions past it count. */
+        /** Range of pager positions visited; landing inside it is a revisit. */
+        var minIndex = NO_INDEX
         var maxIndex = NO_INDEX
         var lastItemCount = NO_INDEX
         /** First mid-swipe event seen before the first settled position, and its direction. */
@@ -386,8 +448,9 @@ class ReelCounterEngine(
         var trackFromIndex = false
         var lastScrollY = NO_INDEX
         var accumulated = 0
-        /** Offset-only feeds: page position relative to the entry reel, and the furthest reached. */
+        /** Offset-only feeds: page position relative to the entry reel, and the range visited. */
         var pagePos = 0
+        var minPage = 0
         var maxPage = 0
         /** Resumed session whose entry reel is not decided yet; see the class rules. */
         var entryPending = false

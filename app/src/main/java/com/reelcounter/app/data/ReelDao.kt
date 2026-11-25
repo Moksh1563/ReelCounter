@@ -2,6 +2,7 @@ package com.reelcounter.app.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
@@ -12,6 +13,16 @@ interface ReelDao {
 
     @Insert
     suspend fun insertSession(session: WatchSession): Long
+
+    /** Returns -1 when the video was already seen that day (row exists). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSeen(seen: SeenReel): Long
+
+    @Query("DELETE FROM seen_reels WHERE day < :today")
+    suspend fun pruneSeenBefore(today: String)
+
+    @Query("DELETE FROM seen_reels")
+    suspend fun deleteAllSeen()
 
     // ---- Single day ----
     @Query("SELECT COUNT(*) FROM reel_views WHERE day = :day")

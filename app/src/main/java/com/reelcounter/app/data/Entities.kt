@@ -30,6 +30,17 @@ data class WatchSession(
     val reelCount: Int,
 )
 
+/**
+ * A video already counted today, identified by a one-way hash of its on-screen text
+ * (see ReelFingerprint). Rows from earlier days are pruned.
+ */
+@Entity(tableName = "seen_reels", primaryKeys = ["day", "app", "fingerprint"])
+data class SeenReel(
+    val day: String,
+    val app: String,
+    val fingerprint: String,
+)
+
 // Query result rows. Column aliases in ReelDao must match these property names.
 data class AppCount(val app: String, val count: Int)
 data class HourCount(val hour: Int, val count: Int)

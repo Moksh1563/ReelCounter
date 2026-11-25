@@ -72,8 +72,11 @@ object CsvExporter {
                 )
                 w.newLine()
             }
+            // A session's reel count is the reels actually recorded during it (revisits never are).
+            val viewTimesByApp = views.groupBy({ it.app }, { it.timestamp })
             sessions.forEach { s ->
                 val app = TrackedApp.fromName(s.app)
+                val recorded = viewTimesByApp[s.app].orEmpty().count { it in s.startTime..s.endTime }
                 w.write(
                     row(
                         "session",
@@ -84,7 +87,7 @@ object CsvExporter {
                         time(s.startTime),
                         time(s.endTime),
                         ((s.endTime - s.startTime) / 1000L).toString(),
-                        s.reelCount.toString(),
+                        recorded.toString(),
                     )
                 )
                 w.newLine()

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accessibility_service_label">Reel Counter</string>
-    <string name="accessibility_service_description">Reel Counter uses this permission only to see which screen is open in Instagram, YouTube, TikTok, Facebook and Snapchat, so it can count the Reels, Shorts and other short videos you scroll through, and to show your daily count in a small floating bubble. It does not read your messages, typing or any other apps. Counts are stored on this device only and nothing ever leaves your phone.</string>
+    <string name="accessibility_service_description">Reel Counter uses this permission only to see which screen is open in Instagram, YouTube, TikTok, Facebook and Snapchat, so it can count the Reels, Shorts and other short videos you scroll through, and to show your daily count in a small floating bubble. To count a video only once a day even if you scroll back to it, it reads the visible text shown with each video (such as the creator name, caption and audio label) and keeps only a scrambled code (a hash) made from it, never the text itself; these codes are deleted at the start of the next day. It does not read your messages, typing or any other apps. Everything stays on this device and nothing ever leaves your phone.</string>
     <!-- Floating counter bubble. %1$d = reels watched today across all apps. -->
     <string name="service_overlay_text">▶ %1$d</string>
     <plurals name="service_overlay_desc">

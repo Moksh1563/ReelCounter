@@ -32,6 +32,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,6 +55,13 @@ class ReelTrackerService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val engine = ReelCounterEngine()
     private val detector = FeedDetector()
+    private val fingerprinter = FeedFingerprinter()
+
+    /** Increments on every landing; a delayed fingerprint retry only runs if it is still current. */
+    private var landingSeq = 0L
+
+    /** Landings whose delayed fingerprint read hasn't run yet (main thread only). */
+    private val pendingLandings = LinkedHashMap<Long, EngineAction.ReelLanded>()
     private val repo: ReelRepository by lazy { ReelRepository.get(applicationContext) }
 
     private var serviceScope: CoroutineScope? = null
@@ -142,6 +150,16 @@ class ReelTrackerService : AccessibilityService() {
                     }
                 }
                     .distinctUntilChanged()
+                    // Each new day (and at service start): drop yesterday's video fingerprints.
+                    .onEach { day ->
+                        try {
+                            repo.pruneSeen(day)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Pruning seen fingerprints failed", e)
+                        }
+                    }
                     .flatMapLatest { day -> repo.countForDay(day) }
                     .collect { c ->
                         handler.post {
@@ -193,6 +211,7 @@ class ReelTrackerService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         safely { flush() }
+        safely { drainPendingLandings() }
         handler.removeCallbacks(frontCheckRunnable)
         safely { overlay?.hide() }
         ServiceStatus.setRunning(false)
@@ -202,6 +221,7 @@ class ReelTrackerService : AccessibilityService() {
 
     override fun onDestroy() {
         safely { flush() }
+        safely { drainPendingLandings() }
         handler.removeCallbacksAndMessages(null)
         watchdogScheduled = false
         safely { overlay?.hide() }
@@ -336,7 +356,7 @@ class ReelTrackerService : AccessibilityService() {
     private fun dispatch(actions: List<EngineAction>) {
         for (action in actions) {
             when (action) {
-                is EngineAction.CountReel -> persistReel(action)
+                is EngineAction.ReelLanded -> onLanded(action)
                 is EngineAction.EndSession -> persistSession(action)
             }
         }
@@ -425,17 +445,73 @@ class ReelTrackerService : AccessibilityService() {
         }
     }
 
-    private fun persistReel(action: EngineAction.CountReel) {
+    /**
+     * A reel came to rest. Identify it by its on-screen text so a revisited video counts once
+     * per day. The page is read only once it has settled (the landing event can arrive while
+     * the pager is still finishing its snap, and overlay text can lag a frame), and once more a
+     * little later if unreadable. A read is skipped when the user has already moved on to
+     * another reel or left the feed; the position-based answer is used then.
+     */
+    private fun onLanded(action: EngineAction.ReelLanded) {
+        val seq = ++landingSeq
+        pendingLandings[seq] = action
+        handler.postDelayed({ safely { readLanding(action, seq, retriesLeft = 1) } }, FINGERPRINT_SETTLE_MS)
+    }
+
+    private fun readLanding(action: EngineAction.ReelLanded, seq: Long, retriesLeft: Int) {
+        if (seq !in pendingLandings) return // already drained by the service stopping
+        val current = seq == landingSeq && engine.currentFeed == action.app
+        val fingerprint = if (current) readFingerprint(action.app) else null
+        if (fingerprint == null && current && retriesLeft > 0) {
+            handler.postDelayed(
+                { safely { readLanding(action, seq, retriesLeft - 1) } },
+                FINGERPRINT_RETRY_MS,
+            )
+            return
+        }
+        pendingLandings.remove(seq)
+        persistLanding(action, fingerprint)
+    }
+
+    /** The service is stopping: landings still waiting for their read are counted by position. */
+    private fun drainPendingLandings() {
+        val pending = pendingLandings.values.toList()
+        pendingLandings.clear()
+        pending.forEach { persistLanding(it, fingerprint = null) }
+    }
+
+    private fun readFingerprint(app: TrackedApp): String? {
+        val root = try {
+            rootInActiveWindow
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        return try {
+            fingerprinter.read(app, root)
+        } catch (e: Exception) {
+            null // stale nodes
+        } finally {
+            root.recycleCompat()
+        }
+    }
+
+    private fun persistLanding(action: EngineAction.ReelLanded, fingerprint: String?) {
+        // Unreadable and nothing new by position: nothing to record or mark.
+        if (fingerprint == null && (action.revisit || action.newReels <= 0)) return
         val ctx = applicationContext
         val repository = repo
         val snapshot = settings
         Persister.submit {
-            repository.recordReel(action.app, action.timestamp)
-            val countToday = repository.dao.countForDay(Days.today())
-            try {
-                Notifications.onReelRecorded(ctx, countToday, snapshot)
-            } finally {
-                ReelWidget.refresh(ctx)
+            val recorded = repository.recordLanding(
+                action.app, action.timestamp, fingerprint, action.newReels, action.skipped, action.revisit,
+            )
+            if (recorded > 0) {
+                val countToday = repository.dao.countForDay(Days.today())
+                try {
+                    Notifications.onReelRecorded(ctx, countToday, snapshot)
+                } finally {
+                    ReelWidget.refresh(ctx)
+                }
             }
         }
     }
@@ -502,6 +578,9 @@ class ReelTrackerService : AccessibilityService() {
         const val TIMER_SLACK_MS = 50L
         const val WATCHDOG_WINDOW_ID = -1
         const val FRONT_CHECK_MS = 1_500L
+        /** Wait for the pager to finish snapping before reading the landed reel. */
+        const val FINGERPRINT_SETTLE_MS = 250L
+        const val FINGERPRINT_RETRY_MS = 400L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
     }
 }
