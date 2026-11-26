@@ -27,7 +27,7 @@ class CsvFormatTest {
         val result = parse(
             "reel,Instagram,Reels,2026-11-20,14,2026-11-20 14:05:09,,,1",
             "reel,YouTube,Shorts,2026-11-20,14,2026-11-20 14:06:00,,,1",
-            "session,TikTok,For You,2026-11-20,13,2026-11-20 13:59:00,2026-11-20 14:10:30,690,4",
+            "session,YouTube,Shorts,2026-11-20,13,2026-11-20 13:59:00,2026-11-20 14:10:30,690,4",
         )
 
         // Assert
@@ -39,7 +39,7 @@ class CsvFormatTest {
             result.views,
         )
         assertEquals(
-            listOf(ParsedSession(TrackedApp.TIKTOK, ms("2026-11-20 13:59:00"), ms("2026-11-20 14:10:30"))),
+            listOf(ParsedSession(TrackedApp.YOUTUBE, ms("2026-11-20 13:59:00"), ms("2026-11-20 14:10:30"))),
             result.sessions,
         )
         assertEquals(0, result.badLines)
@@ -48,7 +48,7 @@ class CsvFormatTest {
     @Test
     fun `uses the given zone for local times`() {
         val zone = ZoneId.of("Asia/Kolkata")
-        val result = parse("reel,Snapchat,Spotlight,2026-11-20,9,2026-11-20 09:00:00,,,1", zone = zone)
+        val result = parse("reel,Instagram,Reels,2026-11-20,9,2026-11-20 09:00:00,,,1", zone = zone)
         assertEquals(ms("2026-11-20 09:00:00", zone), result.views.single().timestamp)
         assertEquals(ms("2026-11-20 03:30:00"), result.views.single().timestamp)
     }
@@ -56,8 +56,26 @@ class CsvFormatTest {
     @Test
     fun `quoted fields keep commas and doubled quotes`() {
         assertEquals(listOf("a,b", "say \"hi\"", ""), CsvFormat.splitLine("\"a,b\",\"say \"\"hi\"\"\","))
-        val result = parse("\"reel\",\"Facebook\",\"Reels, Watch\",2026-11-20,8,\"2026-11-20 08:00:01\",,,1")
-        assertEquals(listOf(ParsedView(TrackedApp.FACEBOOK, ms("2026-11-20 08:00:01"))), result.views)
+        val result = parse("\"reel\",\"Instagram\",\"Reels, Watch\",2026-11-20,8,\"2026-11-20 08:00:01\",,,1")
+        assertEquals(listOf(ParsedView(TrackedApp.INSTAGRAM, ms("2026-11-20 08:00:01"))), result.views)
+    }
+
+    @Test
+    fun `rows for apps that are no longer tracked are skipped, the rest still import`() {
+        val result = parse(
+            "reel,TikTok,For You,2026-11-20,9,2026-11-20 09:00:00,,,1",
+            "reel,Facebook,Reels,2026-11-20,9,2026-11-20 09:01:00,,,1",
+            "session,Snapchat,Spotlight,2026-11-20,9,2026-11-20 09:02:00,2026-11-20 09:05:00,180,2",
+            "reel,Instagram,Reels,2026-11-20,9,2026-11-20 09:03:00,,,1",
+        )
+        assertEquals(listOf(ParsedView(TrackedApp.INSTAGRAM, ms("2026-11-20 09:03:00"))), result.views)
+        assertEquals(emptyList<ParsedSession>(), result.sessions)
+        assertEquals(3, result.badLines)
+    }
+
+    @Test
+    fun `only Instagram and YouTube are tracked`() {
+        assertEquals(listOf(TrackedApp.INSTAGRAM, TrackedApp.YOUTUBE), TrackedApp.entries.toList())
     }
 
     @Test
@@ -69,7 +87,8 @@ class CsvFormatTest {
     @Test
     fun `app column matches display name or enum name ignoring case`() {
         assertEquals(TrackedApp.YOUTUBE, CsvFormat.appOf("youtube"))
-        assertEquals(TrackedApp.TIKTOK, CsvFormat.appOf("TIKTOK"))
+        assertEquals(TrackedApp.INSTAGRAM, CsvFormat.appOf("INSTAGRAM"))
+        assertNull(CsvFormat.appOf("TikTok"))
         assertEquals(TrackedApp.INSTAGRAM, CsvFormat.appOf(" Instagram "))
         assertNull(CsvFormat.appOf("Vine"))
     }

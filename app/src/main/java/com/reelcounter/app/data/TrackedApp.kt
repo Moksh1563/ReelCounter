@@ -13,9 +13,7 @@ enum class TrackedApp(
 ) {
     INSTAGRAM("Instagram", "Reels", setOf("com.instagram.android"), 0xFFE1306C),
     YOUTUBE("YouTube", "Shorts", setOf("com.google.android.youtube"), 0xFFFF0000),
-    TIKTOK("TikTok", "For You", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), 0xFF25F4EE),
-    FACEBOOK("Facebook", "Reels", setOf("com.facebook.katana"), 0xFF1877F2),
-    SNAPCHAT("Snapchat", "Spotlight", setOf("com.snapchat.android"), 0xFFFFC400);
+    ;
 
     companion object {
         private val byPackage: Map<String, TrackedApp> by lazy {

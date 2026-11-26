@@ -103,8 +103,8 @@ class DiagnosticsLogTest {
     @Test
     fun throttle_resetAllowsImmediately() {
         val throttle = TreeDumpThrottle(10_000L)
-        assertTrue(throttle.tryAcquire("TIKTOK", 0L))
+        assertTrue(throttle.tryAcquire("YOUTUBE", 0L))
         throttle.reset()
-        assertTrue(throttle.tryAcquire("TIKTOK", 1L))
+        assertTrue(throttle.tryAcquire("YOUTUBE", 1L))
     }
 }

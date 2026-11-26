@@ -1,6 +1,6 @@
 # Reel Counter
 
-Counts how many Instagram Reels, YouTube Shorts, TikToks, Facebook Reels and Snapchat Spotlight videos you scroll through each day, and shows reports. Everything stays on the phone.
+Counts how many Instagram Reels and YouTube Shorts you scroll through each day, and shows reports. Everything stays on the phone.
 
 ## Install on your phone
 
@@ -34,7 +34,7 @@ Some phones (Xiaomi, Oppo, Vivo, Realme, Samsung) kill background services. If c
 
 ## How counting works
 
-An Accessibility Service (`service/ReelTrackerService.kt`) receives events only from the five tracked apps. `FeedDetector` decides whether the short-video feed is on screen by looking for known view ids (`clips_viewer_view_pager`, `reel_recycler`, …) with a fallback for full-screen vertical pagers. `ReelCounterEngine` reports every reel that comes to rest on screen (entering the feed, or any swipe up or down). `FeedFingerprinter` then reads the visible creator name, caption and audio label of that reel and `ReelFingerprint` turns them into a one-way hash (numbers such as like counts and button states are ignored). A video counts only the first time its hash is seen that day, so scrolling back to it, finding it again after a refresh, or coming back to the app later never counts it twice. Only the hash is stored, in the `seen_reels` table, and earlier days are deleted. When a reel's text can't be read, the engine's position rule is used instead: only reels past the furthest one reached count. Watch time is measured from feed sessions, which end when you leave the feed, turn the screen off, or go idle for 90 seconds.
+An Accessibility Service (`service/ReelTrackerService.kt`) receives events only from Instagram and YouTube. `FeedDetector` decides whether the short-video feed is on screen by looking for known view ids (`clips_viewer_view_pager`, `reel_recycler`, …) with a fallback for full-screen vertical pagers. `ReelCounterEngine` reports every reel that comes to rest on screen (entering the feed, or any swipe up or down). `FeedFingerprinter` then reads the visible creator name, caption and audio label of that reel and `ReelFingerprint` turns them into a one-way hash (numbers such as like counts and button states are ignored). A video counts only the first time its hash is seen that day, so scrolling back to it, finding it again after a refresh, or coming back to the app later never counts it twice. Only the hash is stored, in the `seen_reels` table, and earlier days are deleted. When a reel's text can't be read, the engine's position rule is used instead: only reels past the furthest one reached count. Watch time is measured from feed sessions, which end when you leave the feed, turn the screen off, or go idle for 90 seconds.
 
 These apps change their internal view ids from time to time. If one app stops counting after an update, the ids in `FeedDetector.kt` need updating.
 

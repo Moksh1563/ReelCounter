@@ -31,7 +31,6 @@ data class FeedScan(val state: FeedState, val windowWidth: Int, val windowHeight
  * - Weak hints: a keyword in a view id or content description that suggests the feed. Needs a
  *   full-screen vertical pager as well. A hint that looks like a tab/button only counts when
  *   that node is selected (the bottom "Reels" tab exists on every main screen).
- * - TikTok is short-form almost everywhere: a full-screen vertical pager alone means feed.
  *
  * View ids are matched by the entry name after ":id/" with contains(), so minor renames match.
  */
@@ -53,16 +52,12 @@ object FeedRules {
 
     private val weakKeywords: Map<TrackedApp, List<String>> = mapOf(
         TrackedApp.INSTAGRAM to listOf("clips_tab"),
-        TrackedApp.FACEBOOK to listOf("reel"),
-        TrackedApp.SNAPCHAT to listOf("spotlight"),
     )
 
     /** "com.instagram.android:id/clips_tab" -> "clips_tab" (lower case). */
-    fun idEntry(viewId: String?): String? =
-        viewId?.substringAfter(":id/")?.lowercase()?.takeIf { it.isNotEmpty() }
+    fun idEntry(viewId: String?): String? = viewId?.substringAfter(":id/")?.lowercase()?.takeIf { it.isNotEmpty() }
 
-    fun isStrongId(app: TrackedApp, entry: String): Boolean =
-        strongIds[app]?.any { entry.contains(it) } == true
+    fun isStrongId(app: TrackedApp, entry: String): Boolean = strongIds[app]?.any { entry.contains(it) } == true
 
     fun isWeakHint(app: TrackedApp, entry: String?, description: String?, selected: Boolean): Boolean {
         val keywords = weakKeywords[app] ?: return false
@@ -80,24 +75,16 @@ object FeedRules {
         return c.contains("pager") || c.contains("recyclerview")
     }
 
-    /** A real ViewPager (one page per screen), as opposed to a RecyclerView list. */
-    fun isTrueViewPagerClass(className: String?): Boolean =
-        className?.lowercase()?.contains("viewpager") == true
+    /** Minimum fraction of the window width / height a feed pager must cover. */
+    private const val MIN_PAGER_FRACTION = 0.8f
 
-    /** Minimum fraction of the window height a feed pager must cover. */
-    fun minPagerHeightFraction(app: TrackedApp): Float =
-        if (app == TrackedApp.FACEBOOK) 0.9f else 0.8f // FB home feed is ~85% tall
+    fun coversWindow(width: Int, height: Int, windowWidth: Int, windowHeight: Int): Boolean = windowWidth > 0 &&
+        windowHeight > 0 &&
+        width >= windowWidth * MIN_PAGER_FRACTION &&
+        height >= windowHeight * MIN_PAGER_FRACTION
 
-    fun coversWindow(app: TrackedApp, width: Int, height: Int, windowWidth: Int, windowHeight: Int): Boolean =
-        windowWidth > 0 && windowHeight > 0 &&
-            width >= windowWidth * 0.8f &&
-            height >= windowHeight * minPagerHeightFraction(app)
-
-    fun decide(app: TrackedApp, strong: Boolean, weak: Boolean, fullScreenPager: Boolean): Boolean =
-        when (app) {
-            TrackedApp.TIKTOK -> strong || fullScreenPager
-            else -> strong || (weak && fullScreenPager)
-        }
+    /** A strong id alone, or a weak hint backed by a full-screen vertical pager, means feed. */
+    fun decide(strong: Boolean, weak: Boolean, fullScreenPager: Boolean): Boolean = strong || (weak && fullScreenPager)
 }
 
 /**
@@ -200,14 +187,11 @@ class FeedDetector(private val cacheMs: Long = CACHE_MS) {
                 }
                 if (!pager && onScreen && node.isScrollable && FeedRules.isPagerClass(node.className?.toString())) {
                     node.getBoundsInScreen(bounds)
-                    if (FeedRules.coversWindow(app, bounds.width(), bounds.height(), w, h) && isVertical(node) &&
-                        (app != TrackedApp.TIKTOK || isOnePagePerScreen(node, bounds)) &&
-                        (app != TrackedApp.FACEBOOK || firstChildHeight(node) >= h * 0.8f)
-                    ) {
+                    if (FeedRules.coversWindow(bounds.width(), bounds.height(), w, h) && isVertical(node)) {
                         pager = true
                     }
                 }
-                if (FeedRules.decide(app, strong, weak, pager)) break
+                if (FeedRules.decide(strong, weak, pager)) break
                 // Descendants of an off-screen node are off-screen too; saves binder calls.
                 if (!onScreen) continue
 
@@ -227,35 +211,8 @@ class FeedDetector(private val cacheMs: Long = CACHE_MS) {
             for (n in owned) n.recycleCompat()
         }
         // A truncated scan without a match is treated as NOT_FEED: conservative for counting.
-        val state = if (FeedRules.decide(app, strong, weak, pager)) FeedState.FEED else FeedState.NOT_FEED
+        val state = if (FeedRules.decide(strong, weak, pager)) FeedState.FEED else FeedState.NOT_FEED
         return FeedScan(state, w, h)
-    }
-
-    /** True for a ViewPager class, or when the first child fills >= 90% of the pager's height (one item per screen). */
-    private fun isOnePagePerScreen(node: AccessibilityNodeInfo, pagerBounds: Rect): Boolean {
-        if (FeedRules.isTrueViewPagerClass(node.className?.toString())) return true
-        if (pagerBounds.height() <= 0) return false
-        return firstChildHeight(node) >= pagerBounds.height() * 0.9f
-    }
-
-    /**
-     * Height in px of [node]'s first child, or 0 when there is none. The child is obtained
-     * and recycled here exactly once (it is not added to the scan's owned list).
-     */
-    private fun firstChildHeight(node: AccessibilityNodeInfo): Int {
-        if (node.childCount == 0) return 0
-        val child = try {
-            node.getChild(0)
-        } catch (e: Exception) {
-            null
-        } ?: return 0
-        return try {
-            val cb = Rect()
-            child.getBoundsInScreen(cb)
-            cb.height()
-        } finally {
-            child.recycleCompat()
-        }
     }
 
     companion object {

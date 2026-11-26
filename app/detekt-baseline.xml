@@ -5,7 +5,6 @@
     <ID>ComplexCondition:CsvExporter.kt$CsvExporter$cell.any { it == ',' || it == '"' || it == '\n' || it == '\r' }</ID>
     <ID>ComplexCondition:FeedDetector.kt$FeedDetector$!force &amp;&amp; hit != null &amp;&amp; cachedApp == app &amp;&amp; cachedWindowId == windowId &amp;&amp; now - cachedAt in 0L until cacheMs</ID>
     <ID>ComplexCondition:FeedDetector.kt$FeedDetector$!pager &amp;&amp; onScreen &amp;&amp; node.isScrollable &amp;&amp; FeedRules.isPagerClass(node.className?.toString())</ID>
-    <ID>ComplexCondition:FeedDetector.kt$FeedDetector$FeedRules.coversWindow(app, bounds.width(), bounds.height(), w, h) &amp;&amp; isVertical(node) &amp;&amp; (app != TrackedApp.TIKTOK || isOnePagePerScreen(node, bounds)) &amp;&amp; (app != TrackedApp.FACEBOOK || firstChildHeight(node) &gt;= h * 0.8f)</ID>
     <ID>ComplexCondition:FeedDetector.kt$FeedDetector$w &lt;= 0 || h &lt;= 0 || (displayHeight &gt; 0 &amp;&amp; h &lt; displayHeight * MIN_WINDOW_FRACTION)</ID>
     <ID>CyclomaticComplexMethod:Charts.kt$@Composable fun BarChart( bars: List&lt;Bar&gt;, modifier: Modifier = Modifier, highlightIndex: Int? = null, limitLine: Float? = null, onBarClick: ((Int) -&gt; Unit)? = null, )</ID>
     <ID>CyclomaticComplexMethod:FeedDetector.kt$FeedDetector$private fun scanTree(root: AccessibilityNodeInfo, app: TrackedApp, displayHeight: Int): FeedScan</ID>

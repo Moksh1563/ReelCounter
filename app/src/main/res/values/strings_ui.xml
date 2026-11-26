@@ -19,7 +19,7 @@
     <string name="ui_today_compare">How today compares</string>
     <string name="ui_today_open_details">See full day details</string>
     <string name="ui_today_empty_title">No reels yet today</string>
-    <string name="ui_today_empty_message">Reels, Shorts, TikToks, Facebook Reels and Snapchat Spotlight videos you scroll through will show up here.</string>
+    <string name="ui_today_empty_message">Instagram Reels and YouTube Shorts you scroll through will show up here.</string>
 
     <string name="ui_hero_reels_today">reels today</string>
     <string name="ui_hero_no_limit">No daily limit set</string>
@@ -47,7 +47,7 @@
     <!-- Setup card -->
     <string name="ui_setup_title">Turn on reel tracking</string>
     <string name="ui_setup_body">Reel Counter uses Android\'s accessibility service to notice when a short-video feed is on screen and when you swipe to the next video. That is the only way an app can count reels without root.</string>
-    <string name="ui_setup_point_detect">Only reacts inside Instagram, YouTube, TikTok, Facebook and Snapchat</string>
+    <string name="ui_setup_point_detect">Only reacts inside Instagram and YouTube</string>
     <string name="ui_setup_point_private">All data stays on your phone. No internet, no accounts</string>
     <string name="ui_setup_point_nothing_stored">No screen content is saved, only a count and a timestamp</string>
     <string name="ui_setup_steps">In Settings open Accessibility → Installed apps (or Downloaded apps) → Reel Counter, then switch it on.</string>
