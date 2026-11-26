@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_back">Back</string>
+    <string name="diagnostics_settings_row_desc">Check detection and send a debug log</string>
+
+    <!-- What is recorded -->
+    <string name="diagnostics_about_title">What gets recorded</string>
+    <string name="diagnostics_about_body">Structure and counting decisions only, never text you see. The log holds screen layout (view ids, sizes, positions), when a feed opens or closes, and why each video was or was not counted. It stays on this phone until you choose to share it.</string>
+
+    <!-- Recording switch -->
+    <string name="diagnostics_record">Record diagnostics</string>
+    <string name="diagnostics_record_desc">Keep a detailed log while you test. Turn it off when you are done.</string>
+
+    <!-- Live status -->
+    <string name="diagnostics_status_title">Live status</string>
+    <string name="diagnostics_status_service">Tracking service</string>
+    <string name="diagnostics_status_running">Running</string>
+    <string name="diagnostics_status_stopped">Not running</string>
+    <string name="diagnostics_status_feed">Feed on screen</string>
+    <string name="diagnostics_status_none">None</string>
+    <string name="diagnostics_status_front">Last tracked app</string>
+    <string name="diagnostics_status_state">Feed detection</string>
+    <string name="diagnostics_status_landing">Last landing</string>
+    <string name="diagnostics_status_fingerprint">Last video ID read</string>
+    <string name="diagnostics_status_today">Counted today</string>
+    <!-- %1$s = app name, %2$s = feed name, e.g. "Instagram Reels" -->
+    <string name="diagnostics_feed_value">%1$s %2$s</string>
+
+    <!-- How to test -->
+    <string name="diagnostics_howto_title">How to test</string>
+    <string name="diagnostics_howto_1">Turn on Record diagnostics above.</string>
+    <string name="diagnostics_howto_2">Note the Counted today number.</string>
+    <string name="diagnostics_howto_3">Open Reels, Shorts or another feed you track.</string>
+    <string name="diagnostics_howto_4">Swipe to the next video 5 times, waiting a second on each.</string>
+    <string name="diagnostics_howto_5">Swipe back up 2 times.</string>
+    <string name="diagnostics_howto_6">Come back to this screen. Counted today should be 5 higher. If not, tap Share log and send it.</string>
+    <!-- %1$d = step number, %2$s = step text -->
+    <string name="diagnostics_howto_step">%1$d. %2$s</string>
+
+    <!-- Actions -->
+    <string name="diagnostics_share">Share log</string>
+    <string name="diagnostics_clear">Clear</string>
+    <string name="diagnostics_share_chooser">Send diagnostics log</string>
+    <string name="diagnostics_share_subject">Reel Counter diagnostics log</string>
+    <string name="diagnostics_share_failed">Could not create the log file</string>
+    <string name="diagnostics_cleared">Log cleared</string>
+
+    <!-- Entries -->
+    <!-- %1$d = number of entries kept in memory -->
+    <string name="diagnostics_entries_title">Recent events (%1$d)</string>
+    <string name="diagnostics_entries_empty">Nothing recorded yet. Turn on recording and open a tracked app.</string>
+</resources>

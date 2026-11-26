@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.reelcounter.app.data.AppCount
 import com.reelcounter.app.data.AppDuration
+import com.reelcounter.app.data.DaySummary
 import com.reelcounter.app.data.Days
 import com.reelcounter.app.data.HourCount
 import com.reelcounter.app.data.ReelRepository
@@ -68,14 +69,6 @@ class TodayViewModel(private val repo: ReelRepository) : ViewModel() {
         .flatMapLatest { day -> observeDay(day) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), TodayUiState())
 
-    private data class Core(
-        val count: Int,
-        val durationMs: Long,
-        val sessions: Int,
-        val first: Long?,
-        val last: Long?,
-    )
-
     private data class Breakdown(val rows: List<AppRow>, val hourly: List<Int>)
 
     private data class History(val yesterday: Int, val weekAverage: Float, val weekDaysWithData: Int)
@@ -85,15 +78,8 @@ class TodayViewModel(private val repo: ReelRepository) : ViewModel() {
         val yesterday = Days.keyOf(date.minusDays(1))
         val weekFrom = Days.keyOf(date.minusDays(7))
 
-        val core = combine(
-            repo.countForDay(day),
-            repo.durationForDay(day),
-            repo.sessionCountForDay(day),
-            repo.firstViewForDay(day),
-            repo.lastViewForDay(day),
-        ) { count, duration, sessions, first, last ->
-            Core(count, duration, sessions, first, last)
-        }
+        // One aggregate query replaces five per-scalar flows (fewer invalidations/queries).
+        val core: Flow<DaySummary> = repo.dao.observeDaySummary(day)
 
         val breakdown = combine(
             repo.perAppForDay(day),
@@ -121,8 +107,8 @@ class TodayViewModel(private val repo: ReelRepository) : ViewModel() {
                 count = c.count,
                 durationMs = c.durationMs,
                 sessions = c.sessions,
-                firstViewAt = c.first,
-                lastViewAt = c.last,
+                firstViewAt = c.firstView,
+                lastViewAt = c.lastView,
                 rows = b.rows,
                 hourly = b.hourly,
                 yesterdayCount = h.yesterday,

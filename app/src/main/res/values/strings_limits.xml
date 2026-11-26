@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Time's-up screen (full-screen cover over a feed once a limit is reached). -->
+    <string name="limits_times_up_title">Time\'s up</string>
+    <!-- %1$d = reels watched today (all apps), %2$d = daily limit. -->
+    <plurals name="limits_times_up_total">
+        <item quantity="one">You\'ve watched %1$d reel today. Your limit is %2$d.</item>
+        <item quantity="other">You\'ve watched %1$d reels today. Your limit is %2$d.</item>
+    </plurals>
+    <!-- %1$d = reels watched today in the app, %2$s = app name, %3$d = that app's limit. -->
+    <plurals name="limits_times_up_app">
+        <item quantity="one">You\'ve watched %1$d reel on %2$s today. Your %2$s limit is %3$d.</item>
+        <item quantity="other">You\'ve watched %1$d reels on %2$s today. Your %2$s limit is %3$d.</item>
+    </plurals>
+    <!-- %1$s = app name, e.g. "Close Instagram". -->
+    <string name="limits_close_app">Close %1$s</string>
+    <!-- Snooze button on the time's-up screen. %d = minutes. -->
+    <plurals name="limits_snooze">
+        <item quantity="one">%d more minute</item>
+        <item quantity="other">%d more minutes</item>
+    </plurals>
+
+    <!-- Break nudge (small card at the bottom of the screen). %d = reels in a row. -->
+    <string name="limits_nudge_title">Time for a break?</string>
+    <plurals name="limits_nudge_text">
+        <item quantity="one">You\'ve watched %d reel in a row. Take a break?</item>
+        <item quantity="other">You\'ve watched %d reels in a row. Take a break?</item>
+    </plurals>
+    <string name="limits_keep_watching">Keep watching</string>
+
+    <!-- Settings (used by the integrator in SettingsScreen). -->
+    <string name="limits_settings_enforce_title">Time\'s up screen</string>
+    <string name="limits_settings_enforce_summary">Cover the feed when you reach your daily or app limit</string>
+    <string name="limits_settings_snooze_title">Extra minutes</string>
+    <string name="limits_settings_snooze_summary">How long \"more minutes\" on the time\'s up screen lasts</string>
+    <!-- Chip label. %d = minutes. -->
+    <string name="limits_settings_snooze_option">%d min</string>
+    <string name="limits_settings_break_title">Break reminder</string>
+    <string name="limits_settings_break_summary">Suggest a break after this many reels in a row</string>
+    <string name="limits_settings_break_off">Off</string>
+    <!-- Chip label. %d = reels. -->
+    <string name="limits_settings_break_option">%d reels</string>
+    <!-- Per-app limit row under each app. %1$s = app name. -->
+    <string name="limits_settings_app_limit_title">%1$s daily limit</string>
+    <string name="limits_settings_app_limit_none">No limit</string>
+    <!-- Chip label / summary. %d = reels. -->
+    <string name="limits_settings_app_limit_option">%d</string>
+    <string name="limits_settings_app_limit_value">%d reels a day</string>
+    <string name="limits_settings_custom">Custom</string>
+    <string name="limits_settings_custom_dialog_title">Daily limit for %1$s</string>
+    <string name="limits_settings_custom_hint">Reels per day (0 for no limit)</string>
+    <string name="limits_settings_custom_save">Save</string>
+    <string name="limits_settings_custom_cancel">Cancel</string>
+</resources>

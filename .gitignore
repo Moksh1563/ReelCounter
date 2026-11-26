@@ -7,3 +7,9 @@ local.properties
 
 # Built APKs are published as GitHub Releases, not committed
 *.apk
+
+# Release signing key: never commit. Back up keystore/ and keystore.properties somewhere safe.
+keystore/
+keystore.properties
+*.jks
+*.keystore

@@ -32,9 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -92,8 +95,9 @@ private const val LIMIT_MAX = 500
 private const val LIMIT_STEP = 10
 private val MILESTONES = listOf(0, 10, 25, 50)
 
+/** Settings tab. [onOpenDiagnostics] opens the diagnostics screen. */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(context.applicationContext as Application)
@@ -121,6 +125,9 @@ fun SettingsScreen() {
     val chooserTitle = stringResource(R.string.ui_settings_export_chooser)
     val exportFailed = stringResource(R.string.ui_settings_export_failed)
     val cleared = stringResource(R.string.ui_settings_cleared)
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.import(uri) { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -227,6 +234,22 @@ fun SettingsScreen() {
                 )
                 ListItem(
                     colors = transparentListItem(),
+                    leadingContent = { RowIcon(Icons.Rounded.FileUpload) },
+                    headlineContent = { Text(stringResource(R.string.import_settings_title)) },
+                    supportingContent = { Text(stringResource(R.string.import_settings_desc)) },
+                    modifier = Modifier.clickable(enabled = !busy) {
+                        importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                    },
+                )
+                ListItem(
+                    colors = transparentListItem(),
+                    leadingContent = { RowIcon(Icons.Rounded.BugReport) },
+                    headlineContent = { Text(stringResource(R.string.diagnostics_title)) },
+                    supportingContent = { Text(stringResource(R.string.diagnostics_settings_row_desc)) },
+                    modifier = Modifier.clickable(onClick = onOpenDiagnostics),
+                )
+                ListItem(
+                    colors = transparentListItem(),
                     leadingContent = { RowIcon(Icons.Rounded.DeleteForever, MaterialTheme.colorScheme.error) },
                     headlineContent = {
                         Text(stringResource(R.string.ui_settings_clear), color = MaterialTheme.colorScheme.error)
@@ -323,6 +346,7 @@ private fun LimitGroup(s: AppSettings, vm: SettingsViewModel) {
                 steps = LIMIT_MAX / LIMIT_STEP - 1,
             )
         }
+        TimesUpSettings(s, vm)
     }
 }
 
@@ -356,6 +380,7 @@ private fun AppsGroup(s: AppSettings, vm: SettingsViewModel) {
                 },
                 modifier = Modifier.clickable { vm.setAppEnabled(app, !checked) },
             )
+            if (checked) AppLimitRow(app, s, vm)
         }
     }
 }
@@ -437,6 +462,15 @@ private fun AlertsGroup(s: AppSettings, vm: SettingsViewModel) {
         }
         ListItem(
             colors = transparentListItem(),
+            leadingContent = { RowIcon(Icons.Rounded.DateRange) },
+            headlineContent = { Text(stringResource(R.string.ui_settings_weekly_report)) },
+            supportingContent = { Text(stringResource(R.string.ui_settings_weekly_report_desc)) },
+            trailingContent = {
+                Switch(checked = s.weeklyReport, onCheckedChange = { vm.setWeeklyReport(it) })
+            },
+        )
+        ListItem(
+            colors = transparentListItem(),
             leadingContent = { RowIcon(Icons.Rounded.EmojiEvents) },
             headlineContent = { Text(stringResource(R.string.ui_settings_milestone)) },
             supportingContent = { Text(stringResource(R.string.ui_settings_milestone_desc)) },
@@ -488,7 +522,7 @@ private fun HourDropdown(hour: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
 // ---------------------------------------------------------------- Building blocks
 
 @Composable
-private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column {
         Text(
             text = title,
@@ -507,12 +541,12 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+internal fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
 }
 
 @Composable
-private fun transparentListItem() = ListItemDefaults.colors(containerColor = Color.Transparent)
+internal fun transparentListItem() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 // ---------------------------------------------------------------- Helpers
 

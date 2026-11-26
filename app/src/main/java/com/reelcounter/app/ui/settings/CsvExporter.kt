@@ -28,7 +28,7 @@ import java.time.format.DateTimeFormatter
 object CsvExporter {
     private const val DIR = "exports"
     private const val FILE = "reel_counter_export.csv"
-    private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssXXX")
 
     suspend fun export(context: Context): File = withContext(Dispatchers.IO) {
         val repo = ReelRepository.get(context)

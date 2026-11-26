@@ -29,6 +29,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -86,6 +87,15 @@ class ReelTrackerService : AccessibilityService() {
     /** Today's total across all apps; null until Room's first emission. Main thread only. */
     private var todayCount: Int? = null
 
+    /** Time's-up screen and break nudge; main thread only. Null outside onServiceConnected..onDestroy. */
+    private var limitGuard: LimitGuard? = null
+
+    /** Today's counts (total and per app) for the limit checks. Main thread only. */
+    private var limitState = LimitState.EMPTY
+
+    /** Last feed-detection result written to the diagnostics log, so only changes are logged. */
+    private var lastDiagState: String? = null
+
     /** Wakes the day-key ticker early (screen on, clock/date/timezone changes). */
     private val dayTick = Channel<Unit>(Channel.CONFLATED)
 
@@ -105,6 +115,7 @@ class ReelTrackerService : AccessibilityService() {
                 dayTick.trySend(Unit)
             }
             safely { refreshOverlay() }
+            safely { refreshLimits() }
         }
     }
 
@@ -122,12 +133,23 @@ class ReelTrackerService : AccessibilityService() {
                 Persister.submit { repository.settings.setOverlayPosition(x, y) }
             }
         }
+        if (limitGuard == null) {
+            limitGuard = LimitGuard(
+                this,
+                requestUpdate = { safely { refreshLimits() } },
+                onClose = { safely { if (engine.sessionOpen) dispatch(engine.onPassiveEnd(engine.lastFeedEventTime)) } },
+            )
+        }
         scope.launch {
             try {
                 repo.settings.settings.collect {
                     settings = it
                     settingsLoaded = true
-                    handler.post { safely { refreshOverlay() } }
+                    DiagnosticsLog.enabled = it.diagnostics
+                    handler.post {
+                        safely { refreshOverlay() }
+                        safely { refreshLimits() }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -160,12 +182,17 @@ class ReelTrackerService : AccessibilityService() {
                             Log.w(TAG, "Pruning seen fingerprints failed", e)
                         }
                     }
-                    .flatMapLatest { day -> repo.countForDay(day) }
-                    .collect { c ->
+                    .flatMapLatest { day ->
+                        combine(repo.countForDay(day), repo.perAppForDay(day)) { c, rows -> c to rows }
+                    }
+                    .collect { (c, rows) ->
+                        DiagnosticsLog.updateStatus { it.copy(countedToday = c) }
                         handler.post {
                             safely {
                                 todayCount = c
+                                limitState = LimitState.fromRows(c, rows)
                                 refreshOverlay()
+                                refreshLimits()
                             }
                         }
                     }
@@ -198,6 +225,8 @@ class ReelTrackerService : AccessibilityService() {
         }
         ServiceStatus.setRunning(true)
         ServiceStatus.setLiveFeed(null)
+        DiagnosticsLog.updateStatus { it.copy(serviceRunning = true) }
+        DiagnosticsLog.log(DiagnosticsLog.SERVICE, "connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -214,8 +243,10 @@ class ReelTrackerService : AccessibilityService() {
         safely { drainPendingLandings() }
         handler.removeCallbacks(frontCheckRunnable)
         safely { overlay?.hide() }
+        safely { limitGuard?.release() }
         ServiceStatus.setRunning(false)
         ServiceStatus.setLiveFeed(null)
+        markStopped()
         return super.onUnbind(intent)
     }
 
@@ -226,6 +257,8 @@ class ReelTrackerService : AccessibilityService() {
         watchdogScheduled = false
         safely { overlay?.hide() }
         overlay = null
+        safely { limitGuard?.release() }
+        limitGuard = null
         if (receiverRegistered) {
             try {
                 unregisterReceiver(screenOffReceiver)
@@ -238,7 +271,14 @@ class ReelTrackerService : AccessibilityService() {
         serviceScope = null
         ServiceStatus.setRunning(false)
         ServiceStatus.setLiveFeed(null)
+        markStopped()
         super.onDestroy()
+    }
+
+    private fun markStopped() {
+        lastDiagState = null
+        DiagnosticsLog.updateStatus { it.copy(serviceRunning = false, feedState = "-") }
+        DiagnosticsLog.log(DiagnosticsLog.SERVICE, "stopped")
     }
 
     // ------------------------------------------------------------------ events
@@ -262,7 +302,10 @@ class ReelTrackerService : AccessibilityService() {
         }
 
         when (type) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> evaluateFeed(app, event.windowId, now, force = true)
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                dumpTreeIfDue(app, now)
+                evaluateFeed(app, event.windowId, now, force = true)
+            }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> evaluateFeed(app, event.windowId, now, force = false)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 evaluateFeed(app, event.windowId, now, force = false)
@@ -273,6 +316,7 @@ class ReelTrackerService : AccessibilityService() {
 
     private fun evaluateFeed(app: TrackedApp, windowId: Int, now: Long, force: Boolean) {
         val scan = detector.detect(app, windowId, now, force, displayHeight()) { rootInActiveWindow }
+        logFeedState(app, scan, force)
         when (scan.state) {
             FeedState.FEED -> {
                 windowWidth = scan.windowWidth
@@ -288,6 +332,30 @@ class ReelTrackerService : AccessibilityService() {
         }
     }
 
+    /** Logs the detection result for diagnostics, only when it changes. Structure only, no text. */
+    private fun logFeedState(app: TrackedApp, scan: FeedScan, force: Boolean) {
+        val diag = "${app.name} ${scan.state} ${scan.windowWidth}x${scan.windowHeight}"
+        if (diag == lastDiagState) return
+        lastDiagState = diag
+        DiagnosticsLog.log(DiagnosticsLog.FEED, diag + if (force) " (forced)" else "")
+        DiagnosticsLog.updateStatus { it.copy(frontApp = app.displayName, feedState = scan.state.name) }
+    }
+
+    /** At most every few seconds per app while diagnostics is on: a structure-only tree dump. */
+    private fun dumpTreeIfDue(app: TrackedApp, now: Long) {
+        if (!DiagnosticsLog.shouldDumpTree(app, now)) return
+        val root = try {
+            rootInActiveWindow
+        } catch (e: Exception) {
+            null
+        } ?: return
+        try {
+            DiagnosticsLog.log(DiagnosticsLog.TREE, DiagnosticsLog.describeTree(root))
+        } finally {
+            root.recycleCompat()
+        }
+    }
+
     private fun handleScroll(app: TrackedApp, event: AccessibilityEvent, now: Long) {
         val source = try {
             event.source
@@ -297,7 +365,13 @@ class ReelTrackerService : AccessibilityService() {
         try {
             val bounds = Rect()
             source.getBoundsInScreen(bounds)
-            if (!FeedDetector.isFeedScroller(source, bounds, windowWidth, windowHeight)) return
+            if (!FeedDetector.isFeedScroller(source, bounds, windowWidth, windowHeight)) {
+                DiagnosticsLog.log(
+                    DiagnosticsLog.SCROLL,
+                    "${app.name} ignored non-feed scroller ${bounds.width()}x${bounds.height()}",
+                )
+                return
+            }
             val deltaY = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 event.scrollDeltaY
             } else {
@@ -310,6 +384,11 @@ class ReelTrackerService : AccessibilityService() {
                 scrollY = event.scrollY,
                 scrollDeltaY = deltaY,
                 pageHeight = bounds.height(),
+            )
+            DiagnosticsLog.log(
+                DiagnosticsLog.SCROLL,
+                "${app.name} from=${input.fromIndex} to=${input.toIndex} items=${input.itemCount} " +
+                    "dy=${input.scrollDeltaY} page=${input.pageHeight}",
             )
             dispatch(engine.onScroll(app, now, input))
         } finally {
@@ -357,12 +436,32 @@ class ReelTrackerService : AccessibilityService() {
         for (action in actions) {
             when (action) {
                 is EngineAction.ReelLanded -> onLanded(action)
-                is EngineAction.EndSession -> persistSession(action)
+                is EngineAction.EndSession -> {
+                    limitGuard?.onSessionEnded()
+                    persistSession(action)
+                }
             }
         }
         ServiceStatus.setLiveFeed(engine.currentFeed)
         scheduleTimers()
         refreshOverlay()
+        refreshLimits()
+    }
+
+    // ------------------------------------------------------------------ limits
+
+    /** Shows or hides the time's-up screen for the feed on screen (never when locked or off). */
+    private fun refreshLimits() {
+        val guard = limitGuard ?: return
+        if (!settingsLoaded) return
+        val inUse = (powerManager?.isInteractive ?: true) && !(keyguardManager?.isKeyguardLocked ?: false)
+        guard.update(if (inUse) engine.currentFeed else null, limitState, settings, System.currentTimeMillis())
+        // Leaving the feed sends no event (packageNames filter), so whatever the bubble setting,
+        // poll the front app while the cover is up and take it down once the feed is gone.
+        if (guard.isBlocking) {
+            handler.removeCallbacks(frontCheckRunnable)
+            handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
+        }
     }
 
     // ------------------------------------------------------------------ overlay
@@ -388,7 +487,8 @@ class ReelTrackerService : AccessibilityService() {
         // Leaving to the launcher or a non-tracked app sends no event (packageNames filter), so
         // while the in-feed bubble is up, poll the front app cheaply to hide it promptly.
         handler.removeCallbacks(frontCheckRunnable)
-        if (want && s.overlayMode == OverlayMode.IN_FEED) {
+        // Also while the time's-up cover is up, so this never cancels the poll refreshLimits starts.
+        if ((want && s.overlayMode == OverlayMode.IN_FEED) || limitGuard?.isBlocking == true) {
             handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
         }
     }
@@ -413,8 +513,11 @@ class ReelTrackerService : AccessibilityService() {
             (front == null || front.name !in settings.enabledApps)
         if (elsewhere) {
             overlay?.hide()
-            // Keep polling so the bubble returns if the user comes straight back to the feed.
-            if (engine.currentFeed != null && settings.overlayMode == OverlayMode.IN_FEED) {
+            limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
+            // Keep polling while the session is open (any bubble setting): the bubble returns if
+            // the user comes straight back, and a cover re-shown by a later refreshLimits comes
+            // down again within FRONT_CHECK_MS.
+            if (engine.currentFeed != null) {
                 handler.removeCallbacks(frontCheckRunnable)
                 handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
             }
@@ -424,12 +527,11 @@ class ReelTrackerService : AccessibilityService() {
     }
 
     /** Root of the active window without prefetching its subtree (only the package is needed). */
-    private fun activeRootNoPrefetch(): AccessibilityNodeInfo? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS)
-        } else {
-            rootInActiveWindow
-        }
+    private fun activeRootNoPrefetch(): AccessibilityNodeInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_ANCESTORS)
+    } else {
+        rootInActiveWindow
+    }
 
     private fun scheduleTimers() {
         handler.removeCallbacks(timerRunnable)
@@ -453,6 +555,9 @@ class ReelTrackerService : AccessibilityService() {
      * another reel or left the feed; the position-based answer is used then.
      */
     private fun onLanded(action: EngineAction.ReelLanded) {
+        val desc = "${action.app.name} new=${action.newReels} skipped=${action.skipped} revisit=${action.revisit}"
+        DiagnosticsLog.log(DiagnosticsLog.LANDING, desc)
+        DiagnosticsLog.updateStatus { it.copy(lastLanding = desc) }
         val seq = ++landingSeq
         pendingLandings[seq] = action
         handler.postDelayed({ safely { readLanding(action, seq, retriesLeft = 1) } }, FINGERPRINT_SETTLE_MS)
@@ -462,6 +567,14 @@ class ReelTrackerService : AccessibilityService() {
         if (seq !in pendingLandings) return // already drained by the service stopping
         val current = seq == landingSeq && engine.currentFeed == action.app
         val fingerprint = if (current) readFingerprint(action.app) else null
+        // Outcome only; the fingerprint hash itself is never logged.
+        val outcome = when {
+            !current -> "no page"
+            fingerprint != null -> "read"
+            else -> "unreadable"
+        }
+        DiagnosticsLog.log(DiagnosticsLog.FINGERPRINT, "${action.app.name} $outcome retriesLeft=$retriesLeft")
+        DiagnosticsLog.updateStatus { it.copy(lastFingerprint = outcome) }
         if (fingerprint == null && current && retriesLeft > 0) {
             handler.postDelayed(
                 { safely { readLanding(action, seq, retriesLeft - 1) } },
@@ -497,15 +610,26 @@ class ReelTrackerService : AccessibilityService() {
 
     private fun persistLanding(action: EngineAction.ReelLanded, fingerprint: String?) {
         // Unreadable and nothing new by position: nothing to record or mark.
-        if (fingerprint == null && (action.revisit || action.newReels <= 0)) return
+        if (fingerprint == null && (action.revisit || action.newReels <= 0)) {
+            DiagnosticsLog.log(DiagnosticsLog.COUNT, "${action.app.name} nothing to record (unreadable, no new reels)")
+            return
+        }
         val ctx = applicationContext
         val repository = repo
         val snapshot = settings
         Persister.submit {
             val recorded = repository.recordLanding(
-                action.app, action.timestamp, fingerprint, action.newReels, action.skipped, action.revisit,
+                action.app,
+                action.timestamp,
+                fingerprint,
+                action.newReels,
+                action.skipped,
+                action.revisit,
             )
+            DiagnosticsLog.log(DiagnosticsLog.COUNT, "${action.app.name} recorded=$recorded fingerprint=${fingerprint != null}")
             if (recorded > 0) {
+                val app = action.app
+                handler.post { safely { limitGuard?.onReelCounted(app, settings) } }
                 val countToday = repository.dao.countForDay(Days.today())
                 try {
                     Notifications.onReelRecorded(ctx, countToday, snapshot)
@@ -519,6 +643,10 @@ class ReelTrackerService : AccessibilityService() {
     private fun persistSession(action: EngineAction.EndSession) {
         val ctx = applicationContext
         val repository = repo
+        DiagnosticsLog.log(
+            DiagnosticsLog.SESSION,
+            "${action.app.name} ${(action.end - action.start) / MS_PER_SECOND}s reels=${action.reelCount}",
+        )
         Persister.submit {
             repository.recordSession(action.app, action.start, action.end, action.reelCount)
             ReelWidget.refresh(ctx)
@@ -542,6 +670,7 @@ class ReelTrackerService : AccessibilityService() {
             block()
         } catch (e: Exception) {
             Log.w(TAG, "Swallowed exception in service callback", e)
+            DiagnosticsLog.log(DiagnosticsLog.ERROR, e.javaClass.simpleName) // class name only, never the message
         }
     }
 
@@ -578,9 +707,11 @@ class ReelTrackerService : AccessibilityService() {
         const val TIMER_SLACK_MS = 50L
         const val WATCHDOG_WINDOW_ID = -1
         const val FRONT_CHECK_MS = 1_500L
+
         /** Wait for the pager to finish snapping before reading the landed reel. */
         const val FINGERPRINT_SETTLE_MS = 250L
         const val FINGERPRINT_RETRY_MS = 400L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        const val MS_PER_SECOND = 1_000L
     }
 }

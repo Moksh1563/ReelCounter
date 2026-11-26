@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CSV import (Settings > Data). English only. -->
+<resources>
+    <string name="import_settings_title">Import from CSV</string>
+    <string name="import_settings_desc">Restore history from a Reel Counter export</string>
+    <!-- %1$d reels added, %2$d sessions added -->
+    <string name="import_done">Imported %1$d reels and %2$d sessions</string>
+    <plurals name="import_duplicates">
+        <item quantity="one">%d row was already here and was skipped</item>
+        <item quantity="other">%d rows were already here and were skipped</item>
+    </plurals>
+    <plurals name="import_bad_lines">
+        <item quantity="one">%d line could not be read</item>
+        <item quantity="other">%d lines could not be read</item>
+    </plurals>
+    <string name="import_nothing_new">Nothing new to import: everything in this file is already here</string>
+    <string name="import_not_export">That file is not a Reel Counter export</string>
+    <string name="import_failed">Could not import that file</string>
+</resources>

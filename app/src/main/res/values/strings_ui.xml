@@ -107,4 +107,6 @@
     <string name="ui_settings_privacy_body">Reel Counter has no internet permission and no accounts. It only stores which app, when, and for how long. Never what you watched.</string>
     <string name="ui_settings_version">Version %1$s</string>
     <string name="ui_export_subject">Reel Counter export</string>
+    <string name="ui_settings_weekly_report">Weekly report</string>
+    <string name="ui_settings_weekly_report_desc">A recap every Sunday evening</string>
 </resources>

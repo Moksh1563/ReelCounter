@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ReelView::class, WatchSession::class, SeenReel::class], version = 2, exportSchema = false)
+@Database(entities = [ReelView::class, WatchSession::class, SeenReel::class], version = 2, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun reelDao(): ReelDao
 

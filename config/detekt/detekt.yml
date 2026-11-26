@@ -1,0 +1,90 @@
+# Reel Counter detekt config. Applied on top of detekt's defaults (buildUponDefaultConfig = true),
+# so only overrides live here. Existing findings are frozen in app/detekt-baseline.xml.
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+complexity:
+  LongMethod:
+    active: true
+    threshold: 60
+    # Compose screens are declarative layout trees; length there is not complexity.
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    active: true
+    functionThreshold: 6
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreDataClasses: true
+    # Composables take state + callbacks as parameters by design.
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 25
+    thresholdInClasses: 25
+    thresholdInInterfaces: 40 # ReelDao is one query per method
+    thresholdInObjects: 20
+    thresholdInEnums: 15
+    ignorePrivate: true
+    ignoreOverridden: true
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+    ignoreSimpleWhenEntries: true
+  NestedBlockDepth:
+    active: true
+    threshold: 4
+
+style:
+  MagicNumber:
+    active: true
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/ui/theme/**'
+    ignoreNumbers: ['-1', '0', '1', '2', '24', '60', '100', '1000']
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true # e.g. Modifier.padding(horizontal = 16.dp)
+    ignoreEnums: true
+    ignoreRanges: true
+    ignoreExtensionFunctions: true # e.g. 16.dp, 12.sp
+    ignoreAnnotated: ['Composable', 'Preview']
+  MaxLineLength:
+    active: true
+    maxLineLength: 140
+    excludeCommentStatements: true
+  ReturnCount:
+    active: true
+    max: 3
+    excludeReturnFromLambda: true
+    excludeGuardClauses: true
+  WildcardImport:
+    active: true
+  UnusedPrivateMember:
+    active: true
+    ignoreAnnotated: ['Preview']
+
+naming:
+  FunctionNaming:
+    active: true
+    # Composables are PascalCase.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    active: true
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - CancellationException
+      - InterruptedException
+      - NumberFormatException
+      - ParseException
+      - MalformedURLException
+      - DateTimeParseException

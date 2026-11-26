@@ -6,6 +6,24 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Per-day scalar totals returned by [ReelDao.observeDaySummary].
+ * Column aliases in that query must match these property names.
+ *
+ * @property count reels viewed that day.
+ * @property durationMs total time in watch sessions that day, in millis.
+ * @property sessions number of watch sessions that day.
+ * @property firstView epoch millis of the first view, or null when there are none.
+ * @property lastView epoch millis of the last view, or null when there are none.
+ */
+data class DaySummary(
+    val count: Int,
+    val durationMs: Long,
+    val sessions: Int,
+    val firstView: Long?,
+    val lastView: Long?,
+)
+
 @Dao
 interface ReelDao {
     @Insert
@@ -57,6 +75,20 @@ interface ReelDao {
 
     @Query("SELECT app, COUNT(*) AS count FROM reel_views WHERE day = :day GROUP BY app ORDER BY count DESC")
     suspend fun perAppForDay(day: String): List<AppCount>
+
+    /**
+     * All per-day scalars in one query (one invalidation, one emission) instead of five
+     * separate flows. Always returns exactly one row.
+     */
+    @Query(
+        "SELECT " +
+            "(SELECT COUNT(*) FROM reel_views WHERE day = :day) AS count, " +
+            "(SELECT COALESCE(SUM(endTime - startTime), 0) FROM watch_sessions WHERE day = :day) AS durationMs, " +
+            "(SELECT COUNT(*) FROM watch_sessions WHERE day = :day) AS sessions, " +
+            "(SELECT MIN(timestamp) FROM reel_views WHERE day = :day) AS firstView, " +
+            "(SELECT MAX(timestamp) FROM reel_views WHERE day = :day) AS lastView",
+    )
+    fun observeDaySummary(day: String): Flow<DaySummary>
 
     // ---- Ranges (inclusive; yyyy-MM-dd compares correctly as text) ----
     @Query("SELECT day, COUNT(*) AS count FROM reel_views WHERE day BETWEEN :from AND :to GROUP BY day ORDER BY day")

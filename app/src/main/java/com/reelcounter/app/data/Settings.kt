@@ -40,7 +40,22 @@ data class AppSettings(
     /** Saved bubble position in px from the top-right corner; -1 means default. */
     val overlayX: Int = -1,
     val overlayY: Int = -1,
-)
+    /** Per-app daily limits keyed by [TrackedApp.name]; missing or 0 means no per-app limit. */
+    val appLimits: Map<String, Int> = emptyMap(),
+    /** Cover the feed with a "time's up" screen when a daily or per-app limit is reached. */
+    val enforceLimits: Boolean = true,
+    /** Minutes granted by the time's-up screen's "a few more minutes" button. */
+    val snoozeMinutes: Int = 5,
+    /** Suggest a break after this many reels in a row in one sitting; 0 disables. */
+    val breakEvery: Int = 0,
+    /** Post a weekly report notification (Sunday evening). */
+    val weeklyReport: Boolean = true,
+    /** Record a diagnostics log (no screen text) to help fix detection. */
+    val diagnostics: Boolean = false,
+) {
+    /** Limit for [app]: its own limit if set, else 0 (none). The overall [dailyLimit] is separate. */
+    fun limitFor(app: TrackedApp): Int = appLimits[app.name] ?: 0
+}
 
 object OverlayMode {
     const val OFF = 0
@@ -62,6 +77,13 @@ class SettingsRepository(private val context: Context) {
         val OVERLAY_MODE = intPreferencesKey("overlay_mode")
         val OVERLAY_X = intPreferencesKey("overlay_x")
         val OVERLAY_Y = intPreferencesKey("overlay_y")
+        val ENFORCE_LIMITS = booleanPreferencesKey("enforce_limits")
+        val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
+        val BREAK_EVERY = intPreferencesKey("break_every")
+        val WEEKLY_REPORT = booleanPreferencesKey("weekly_report")
+        val DIAGNOSTICS = booleanPreferencesKey("diagnostics")
+
+        fun appLimit(app: TrackedApp) = intPreferencesKey("app_limit_${app.name}")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -78,7 +100,40 @@ class SettingsRepository(private val context: Context) {
             overlayMode = p[K.OVERLAY_MODE] ?: d.overlayMode,
             overlayX = p[K.OVERLAY_X] ?: d.overlayX,
             overlayY = p[K.OVERLAY_Y] ?: d.overlayY,
+            appLimits = TrackedApp.entries
+                .mapNotNull { app -> p[K.appLimit(app)]?.takeIf { it > 0 }?.let { app.name to it } }
+                .toMap(),
+            enforceLimits = p[K.ENFORCE_LIMITS] ?: d.enforceLimits,
+            snoozeMinutes = p[K.SNOOZE_MINUTES] ?: d.snoozeMinutes,
+            breakEvery = p[K.BREAK_EVERY] ?: d.breakEvery,
+            weeklyReport = p[K.WEEKLY_REPORT] ?: d.weeklyReport,
+            diagnostics = p[K.DIAGNOSTICS] ?: d.diagnostics,
         )
+    }
+
+    /** 0 removes the per-app limit. */
+    suspend fun setAppLimit(app: TrackedApp, v: Int) {
+        context.dataStore.edit { it[K.appLimit(app)] = v.coerceAtLeast(0) }
+    }
+
+    suspend fun setEnforceLimits(v: Boolean) {
+        context.dataStore.edit { it[K.ENFORCE_LIMITS] = v }
+    }
+
+    suspend fun setSnoozeMinutes(v: Int) {
+        context.dataStore.edit { it[K.SNOOZE_MINUTES] = v.coerceIn(1, 60) }
+    }
+
+    suspend fun setBreakEvery(v: Int) {
+        context.dataStore.edit { it[K.BREAK_EVERY] = v.coerceAtLeast(0) }
+    }
+
+    suspend fun setWeeklyReport(v: Boolean) {
+        context.dataStore.edit { it[K.WEEKLY_REPORT] = v }
+    }
+
+    suspend fun setDiagnostics(v: Boolean) {
+        context.dataStore.edit { it[K.DIAGNOSTICS] = v }
     }
 
     suspend fun setOverlayMode(v: Int) {

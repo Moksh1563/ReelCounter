@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reelcounter.app.R
+import com.reelcounter.app.ui.goals.GoalsCard
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.service.ServiceStatus
@@ -139,6 +140,7 @@ fun TodayScreen(onOpenDay: (String) -> Unit) {
         } else {
             item(key = "hero") { HeroCard(state = state, liveFeed = liveFeed) }
             item(key = "stats") { StatGrid(state) }
+            item(key = "goals") { GoalsCard() }
 
             item(key = "apps_header") { SectionHeader(stringResource(R.string.ui_today_by_app)) }
             item(key = "apps") {

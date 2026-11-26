@@ -1,16 +1,21 @@
 package com.reelcounter.app.ui.settings
 
 import android.app.Application
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.reelcounter.app.R
 import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.notify.SummaryScheduler
+import com.reelcounter.app.notify.WeeklyScheduler
 import com.reelcounter.app.widget.ReelWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +70,33 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
         viewModelScope.launch { repo.settings.setMilestoneEvery(every) }
     }
 
+    /** Per-app daily limit; 0 removes it. */
+    fun setAppLimit(trackedApp: TrackedApp, limit: Int) {
+        viewModelScope.launch { repo.settings.setAppLimit(trackedApp, limit) }
+    }
+
+    /** Turns the full-screen time's-up cover on or off; the running service reacts to the change. */
+    fun setEnforceLimits(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setEnforceLimits(enabled) }
+    }
+
+    /** Minutes granted by the time's-up screen's snooze button. */
+    fun setSnoozeMinutes(minutes: Int) {
+        viewModelScope.launch { repo.settings.setSnoozeMinutes(minutes) }
+    }
+
+    /** Suggest a break after this many reels in a row; 0 turns it off. */
+    fun setBreakEvery(every: Int) {
+        viewModelScope.launch { repo.settings.setBreakEvery(every) }
+    }
+
+    fun setWeeklyReport(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.settings.setWeeklyReport(enabled)
+            WeeklyScheduler.reschedule(app)
+        }
+    }
+
     /** One of [com.reelcounter.app.data.OverlayMode]; the running service reacts to the change. */
     fun setOverlayMode(mode: Int) {
         viewModelScope.launch { repo.settings.setOverlayMode(mode) }
@@ -77,11 +109,38 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
             _busy.value = true
             val file = try {
                 CsvExporter.export(app)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                Log.w(TAG, "Export failed", e)
                 null
             }
             _busy.value = false
             onDone(file)
+        }
+    }
+
+    /** Imports a CSV export; [onDone] receives a user-facing message. */
+    fun import(uri: Uri, onDone: (String) -> Unit) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            val message = try {
+                val result = CsvImporter.import(app, uri)
+                ReelWidget.refresh(app)
+                CsvImporter.summary(app, result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Import rejected: not an export", e)
+                app.getString(R.string.import_not_export)
+            } catch (e: Exception) {
+                Log.w(TAG, "Import failed", e)
+                app.getString(R.string.import_failed)
+            } finally {
+                _busy.value = false
+            }
+            onDone(message)
         }
     }
 
@@ -96,6 +155,8 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
     }
 
     companion object {
+        private const val TAG = "SettingsViewModel"
+
         fun factory(app: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer { SettingsViewModel(app) }
         }

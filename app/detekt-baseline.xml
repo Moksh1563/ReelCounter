@@ -1,0 +1,128 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:CsvExporter.kt$CsvExporter$cell.any { it == ',' || it == '"' || it == '\n' || it == '\r' }</ID>
+    <ID>ComplexCondition:FeedDetector.kt$FeedDetector$!force &amp;&amp; hit != null &amp;&amp; cachedApp == app &amp;&amp; cachedWindowId == windowId &amp;&amp; now - cachedAt in 0L until cacheMs</ID>
+    <ID>ComplexCondition:FeedDetector.kt$FeedDetector$!pager &amp;&amp; onScreen &amp;&amp; node.isScrollable &amp;&amp; FeedRules.isPagerClass(node.className?.toString())</ID>
+    <ID>ComplexCondition:FeedDetector.kt$FeedDetector$FeedRules.coversWindow(app, bounds.width(), bounds.height(), w, h) &amp;&amp; isVertical(node) &amp;&amp; (app != TrackedApp.TIKTOK || isOnePagePerScreen(node, bounds)) &amp;&amp; (app != TrackedApp.FACEBOOK || firstChildHeight(node) &gt;= h * 0.8f)</ID>
+    <ID>ComplexCondition:FeedDetector.kt$FeedDetector$w &lt;= 0 || h &lt;= 0 || (displayHeight &gt; 0 &amp;&amp; h &lt; displayHeight * MIN_WINDOW_FRACTION)</ID>
+    <ID>CyclomaticComplexMethod:Charts.kt$@Composable fun BarChart( bars: List&lt;Bar&gt;, modifier: Modifier = Modifier, highlightIndex: Int? = null, limitLine: Float? = null, onBarClick: ((Int) -&gt; Unit)? = null, )</ID>
+    <ID>CyclomaticComplexMethod:FeedDetector.kt$FeedDetector$private fun scanTree(root: AccessibilityNodeInfo, app: TrackedApp, displayHeight: Int): FeedScan</ID>
+    <ID>CyclomaticComplexMethod:ReelCounterEngine.kt$ReelCounterEngine$private fun indexMove(s: ScrollInput): Move?</ID>
+    <ID>ForEachOnRange:SettingsScreen.kt$0..23</ID>
+    <ID>LongMethod:FeedDetector.kt$FeedDetector$private fun scanTree(root: AccessibilityNodeInfo, app: TrackedApp, displayHeight: Int): FeedScan</ID>
+    <ID>LongMethod:Notifications.kt$Notifications$suspend fun postDailySummary(context: Context)</ID>
+    <ID>LongMethod:ReelTrackerService.kt$ReelTrackerService$@OptIn(ExperimentalCoroutinesApi::class) override fun onServiceConnected()</ID>
+    <ID>LongMethod:WeeklyReportWorker.kt$WeeklyReportWorker$private suspend fun postWeeklyReport(ctx: Context)</ID>
+    <ID>LongParameterList:DiagnosticsLog.kt$DiagnosticsFormat$( depth: Int, className: String?, viewId: String?, left: Int, top: Int, right: Int, bottom: Int, scrollable: Boolean, visible: Boolean, selected: Boolean, childCount: Int, )</ID>
+    <ID>LongParameterList:FeedDetector.kt$FeedDetector$( app: TrackedApp, windowId: Int, now: Long, force: Boolean, displayHeight: Int, rootProvider: () -&gt; AccessibilityNodeInfo?, )</ID>
+    <ID>LongParameterList:ReelRepository.kt$ReelRepository$( app: TrackedApp, timestamp: Long, fingerprint: String?, fallbackNewReels: Int, skipped: Int, revisit: Boolean, )</ID>
+    <ID>LongParameterList:ReportsViewModel.kt$ReportsViewModel$( r: ReportRange, from: String, to: String, today: String, raw: RangeRows, prev: List&lt;DayCount&gt;, all: List&lt;DayCount&gt;, settings: AppSettings, )</ID>
+    <ID>LoopWithTooManyJumpStatements:CsvFormat.kt$CsvFormat$for</ID>
+    <ID>LoopWithTooManyJumpStatements:DiagnosticsLog.kt$DiagnosticsLog$for</ID>
+    <ID>LoopWithTooManyJumpStatements:FeedDetector.kt$FeedDetector$for</ID>
+    <ID>LoopWithTooManyJumpStatements:FeedDetector.kt$FeedDetector$while</ID>
+    <ID>LoopWithTooManyJumpStatements:FeedFingerprinter.kt$FeedFingerprinter$for</ID>
+    <ID>MagicNumber:Charts.kt$0.05f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedDetector$0.8f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedDetector$0.9f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedDetector.Companion$0.75f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedDetector.Companion$0.8f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedRules$0.8f</ID>
+    <ID>MagicNumber:FeedDetector.kt$FeedRules$0.9f</ID>
+    <ID>MagicNumber:Format.kt$23</ID>
+    <ID>MagicNumber:Format.kt$3600L</ID>
+    <ID>MagicNumber:Insights.kt$Insights$60_000L</ID>
+    <ID>MagicNumber:Notifications.kt$Notifications$3600</ID>
+    <ID>MagicNumber:Notifications.kt$Notifications$4</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$0.5f</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$0x40FFFFFF</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$1.25f</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$110</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$12</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$140</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$15f</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$4</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$6</ID>
+    <ID>MagicNumber:OverlayController.kt$OverlayController$96</ID>
+    <ID>MagicNumber:ReelTrackerService.kt$ReelTrackerService$50L</ID>
+    <ID>MagicNumber:ReelTrackerService.kt$ReelTrackerService$60_000L</ID>
+    <ID>MagicNumber:ReelWidget.kt$ReelWidget$3600</ID>
+    <ID>MagicNumber:Settings.kt$SettingsRepository$23</ID>
+    <ID>MagicNumber:Streaks.kt$Streaks$3</ID>
+    <ID>MagicNumber:Streaks.kt$Streaks$30</ID>
+    <ID>MagicNumber:Streaks.kt$Streaks$7</ID>
+    <ID>MagicNumber:SummaryScheduler.kt$SummaryScheduler$23</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$0.5f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$0x33FFFFFF</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$0x55FFFFFF</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$10</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$12</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$15f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$16</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$16f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$17f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$18f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$20</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$280</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$32</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$34f</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$40</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$48</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$6</ID>
+    <ID>MagicNumber:TimesUpOverlay.kt$TimesUpOverlay$8</ID>
+    <ID>MagicNumber:TodayViewModel.kt$TodayViewModel$7</ID>
+    <ID>MagicNumber:WeeklyReportWorker.kt$WeeklyReportWorker$13</ID>
+    <ID>MagicNumber:WeeklyReportWorker.kt$WeeklyReportWorker$6</ID>
+    <ID>MagicNumber:WeeklyReportWorker.kt$WeeklyReportWorker$7</ID>
+    <ID>MatchingDeclarationName:AppNav.kt$Routes</ID>
+    <ID>MaxLineLength:ReelCounterEngineTest.kt$ReelCounterEngineTest$run(engine.onScroll(ig, now, ScrollInput(fromIndex = index, toIndex = index, itemCount = 50, scrollDeltaY = deltaY, pageHeight = 2000)))</ID>
+    <ID>MaxLineLength:ReelDao.kt$ReelDao$@Query("SELECT day, SUM(endTime - startTime) AS durationMs FROM watch_sessions WHERE day BETWEEN :from AND :to GROUP BY day ORDER BY day")</ID>
+    <ID>NestedBlockDepth:DiagnosticsLog.kt$DiagnosticsLog$fun describeTree(root: AccessibilityNodeInfo, maxNodes: Int = 250): String</ID>
+    <ID>NestedBlockDepth:DiagnosticsLog.kt$DiagnosticsLog$private fun writeExport(ctx: Context, enabledApps: Set&lt;String&gt;): File</ID>
+    <ID>NestedBlockDepth:FeedDetector.kt$FeedDetector$private fun scanTree(root: AccessibilityNodeInfo, app: TrackedApp, displayHeight: Int): FeedScan</ID>
+    <ID>ReturnCount:ReelCounterEngine.kt$ReelCounterEngine$private fun indexMove(s: ScrollInput): Move?</ID>
+    <ID>ReturnCount:ReelCounterEngine.kt$ReelCounterEngine$private fun seed(position: Int, deltaY: Int, fromTracking: Boolean): Move?</ID>
+    <ID>ReturnCount:ReelFingerprint.kt$ReelFingerprint$internal fun normalize(raw: String): String?</ID>
+    <ID>SwallowedException:DailySummaryWorker.kt$DailySummaryWorker$e: Exception</ID>
+    <ID>SwallowedException:DiagnosticsLog.kt$DiagnosticsLog$e: Exception</ID>
+    <ID>SwallowedException:DiagnosticsLog.kt$DiagnosticsLog$e: ExecutionException</ID>
+    <ID>SwallowedException:DiagnosticsLog.kt$DiagnosticsLog$e: PackageManager.NameNotFoundException</ID>
+    <ID>SwallowedException:FeedDetector.kt$FeedDetector$e: Exception</ID>
+    <ID>SwallowedException:FeedDetector.kt$e: Exception</ID>
+    <ID>SwallowedException:FeedFingerprinter.kt$FeedFingerprinter$e: Exception</ID>
+    <ID>SwallowedException:Format.kt$e: Exception</ID>
+    <ID>SwallowedException:Notifications.kt$Notifications$e: SecurityException</ID>
+    <ID>SwallowedException:ReelTrackerService.kt$ReelTrackerService$e: Exception</ID>
+    <ID>SwallowedException:ServiceStatus.kt$ServiceStatus$e: Exception</ID>
+    <ID>SwallowedException:SettingsScreen.kt$e: ActivityNotFoundException</ID>
+    <ID>SwallowedException:SettingsScreen.kt$e: Exception</ID>
+    <ID>SwallowedException:TodayScreen.kt$e: ActivityNotFoundException</ID>
+    <ID>SwallowedException:WeeklyReportWorker.kt$WeeklyReportWorker$e: SecurityException</ID>
+    <ID>TooGenericExceptionCaught:CsvExporter.kt$CsvExporter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CsvImporter.kt$CsvImporter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DailySummaryWorker.kt$DailySummaryWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiagnosticsLog.kt$DiagnosticsLog$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiagnosticsScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiagnosticsViewModel.kt$DiagnosticsViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FeedDetector.kt$FeedDetector$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FeedDetector.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FeedFingerprinter.kt$FeedFingerprinter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Format.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayController.kt$OverlayController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayController.kt$OverlayController.DragListener$ex: Exception</ID>
+    <ID>TooGenericExceptionCaught:ReelApp.kt$ReelApp$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ReelTrackerService.kt$ReelTrackerService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ReelTrackerService.kt$ReelTrackerService.Persister$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ReelWidget.kt$ReelWidget$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ReelWidgetProvider.kt$ReelWidgetProvider$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ServiceStatus.kt$ServiceStatus$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsViewModel.kt$SettingsViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SummaryScheduler.kt$SummaryScheduler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TimesUpOverlay.kt$TimesUpOverlay$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WeeklyReportWorker.kt$WeeklyReportWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WeeklyScheduler.kt$WeeklyScheduler$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

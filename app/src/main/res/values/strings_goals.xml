@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Goals card -->
+    <string name="goals_title">Goals &amp; streaks</string>
+    <string name="goals_current_label">Current streak</string>
+    <plurals name="goals_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="goals_best">Best: %1$s</string>
+    <string name="goals_week_under">%1$d of 7 days under your limit this week</string>
+    <string name="goals_week_zero">%1$d of 7 days with no reels this week</string>
+    <string name="goals_rule_limit">A day counts when you watch fewer than %1$d reels. Today counts once it\'s under so far.</string>
+    <string name="goals_rule_zero">No daily limit set, so a day counts only when you watch no reels.</string>
+    <string name="goals_badges">Badges</string>
+    <string name="goals_no_badges">Stay under your limit for a day to earn your first badge.</string>
+    <string name="goals_day_under_cd">%1$s: under</string>
+    <string name="goals_day_over_cd">%1$s: not under</string>
+    <string name="goals_empty_title">No streaks yet</string>
+    <string name="goals_empty_text">Streaks and badges appear once Reel Counter has counted a day.</string>
+
+    <!-- Badges -->
+    <string name="goals_badge_first_day">🌱 First day under</string>
+    <string name="goals_badge_streak_3">🔥 3-day streak</string>
+    <string name="goals_badge_streak_7">⭐ 7-day streak</string>
+    <string name="goals_badge_streak_30">🏆 30-day streak</string>
+    <string name="goals_badge_zero_day">🧘 Zero day</string>
+    <string name="goals_badge_halved">📉 Halved it</string>
+
+    <!-- Weekly report notification -->
+    <string name="goals_weekly_channel">Weekly report</string>
+    <string name="goals_weekly_channel_desc">A Sunday evening recap of your week</string>
+    <string name="goals_weekly_title">Your week: %1$d reels</string>
+    <string name="goals_weekly_none_title">Your week: no reels</string>
+    <string name="goals_weekly_none_text">You didn\'t watch any reels this week. Nice.</string>
+    <string name="goals_weekly_up">Up %1$d%% from last week (%2$d)</string>
+    <string name="goals_weekly_down">Down %1$d%% from last week (%2$d)</string>
+    <string name="goals_weekly_same">Same as last week</string>
+    <string name="goals_weekly_no_last">No data for last week to compare</string>
+    <string name="goals_weekly_average">Daily average: %1$s reels</string>
+    <string name="goals_weekly_top_app">Top app: %1$s %2$s (%3$d)</string>
+    <string name="goals_weekly_best_day">Best day: %1$s (%2$d reels)</string>
+    <string name="goals_weekly_streak">Current streak: %1$s</string>
+</resources>

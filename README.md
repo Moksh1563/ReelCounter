@@ -4,7 +4,13 @@ Counts how many Instagram Reels, YouTube Shorts, TikToks, Facebook Reels and Sna
 
 ## Install on your phone
 
-1. Copy `ReelCounter.apk` to your phone and open it (allow "Install unknown apps" for your file manager when asked).
+**Easiest (avoids Play Protect's block): over USB.** Turn on USB debugging (Settings → About phone → tap *Build number* 7 times, then Settings → System → Developer options → USB debugging), plug the phone in, tap **Allow**, and run `.\install.ps1` from this folder on the PC. It builds the release APK and installs it.
+
+**Upgrading from v1.0–1.2:** v1.3 is signed with a new release key, so Android won't install it over the old version. Once: open the old app → Settings → **Export CSV** and save the file, uninstall Reel Counter, install v1.3, then Settings → **Import from CSV**. Later versions update normally.
+
+Or without a PC:
+
+1. Copy `ReelCounter.apk` (from the GitHub release) to your phone and open it (allow "Install unknown apps" for your file manager when asked). If Play Protect blocks it, tap *More details → Install anyway*; if there is no such option, use the USB method.
 2. Open **Reel Counter** and tap **Open accessibility settings** on the "Turn on reel tracking" card. Find **Reel Counter** there and turn it on.
 3. **Android 13+:** if the switch is greyed out ("Restricted setting"), go to *Settings → Apps → Reel Counter → ⋮ (top right) → Allow restricted settings*, then try step 2 again.
 4. Optional: allow notifications in the app's Settings tab for limit alerts and the daily summary.
@@ -17,7 +23,12 @@ Some phones (Xiaomi, Oppo, Vivo, Realme, Samsung) kill background services. If c
 - **Today:** live count, progress toward your daily limit, time watched, sessions, average seconds per reel, first reel time, per-app breakdown, hour-by-hour chart, and comparisons with yesterday and the 7-day average.
 - **Reports:** week, month or 3 months, with per-app stacked bars, app share donut, peak hours, and insights (best/worst day, streak under limit, trend vs previous period, most-watched app).
 - **History:** every day with a count, grouped by month. Tap any day for its full breakdown.
-- **Settings:** daily limit, which apps to track, limit alert, daily summary notification at a chosen hour, milestone alerts, CSV export, clear all data.
+- **Settings:** daily limit, per-app limits, which apps to track, limit alert, daily summary notification at a chosen hour, milestone alerts, weekly report, CSV export and import, clear all data.
+- **Time's up screen:** when you reach your daily limit (or an app's own limit), Reels/Shorts get covered with a "Time's up" screen: **Close** sends you home, **N more minutes** gives a short extension (1/5/10/15 min, set in Settings). Can be switched off.
+- **Break reminders:** optional nudge after 10/25/50 reels in a row.
+- **Goals and streaks** on the Today screen: current and best streak of days under your limit, the last 7 days, and badges.
+- **Weekly report** notification on Sunday evening: this week vs last, daily average, top app, best day, streak.
+- **Diagnostics** (Settings → Diagnostics): shows live what the tracker sees and records a log of screen *structure* and counting decisions — never the text on screen — that you can share to help fix detection.
 - **Home screen widget** with today's count and progress.
 - **Floating counter:** a draggable bubble over other apps showing today's total across all apps. It turns red past your limit. Settings → Floating counter: Off / While watching reels (default) / Always. It is hidden on the lock screen. No extra permission is needed; it uses the accessibility service.
 
@@ -35,4 +46,8 @@ Requires JDK 17 and the Android SDK (platform 35). With `local.properties` point
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. `.github/workflows/build.yml` builds it on GitHub Actions too.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. `.github/workflows/build.yml` runs the unit tests and lint and builds it on GitHub Actions too.
+
+Checks: `./gradlew testDebugUnitTest lintDebug detekt ktlintCheck` (existing detekt/ktlint findings are recorded in `app/detekt-baseline.xml` and `app/ktlint-baseline.xml`, so only new issues fail).
+
+**Release builds** (`./gradlew assembleRelease`) are signed with the key in `keystore/release.jks`, configured by `keystore.properties`. Both are git-ignored. **Back them up somewhere safe**: without that key, future versions can't be installed as updates over the current one. On a machine without them, release builds fall back to the debug key.

@@ -34,6 +34,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.reelcounter.app.R
 import com.reelcounter.app.data.Days
+import com.reelcounter.app.ui.diagnostics.DiagnosticsScreen
 import com.reelcounter.app.ui.history.DayDetailScreen
 import com.reelcounter.app.ui.history.HistoryScreen
 import com.reelcounter.app.ui.reports.ReportsScreen
@@ -46,6 +47,7 @@ object Routes {
     const val HISTORY = "history"
     const val SETTINGS = "settings"
     const val DAY = "day/{day}"
+    const val DIAGNOSTICS = "diagnostics"
     fun day(day: String) = "day/$day"
 }
 
@@ -101,7 +103,12 @@ fun AppNav() {
             composable(Routes.TODAY) { TodayScreen(onOpenDay = openDay) }
             composable(Routes.REPORTS) { ReportsScreen(onOpenDay = openDay) }
             composable(Routes.HISTORY) { HistoryScreen(onOpenDay = openDay) }
-            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    onOpenDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) { launchSingleTop = true } },
+                )
+            }
+            composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
             composable(
                 route = Routes.DAY,
                 arguments = listOf(navArgument("day") { type = NavType.StringType }),

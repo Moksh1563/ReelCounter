@@ -3,6 +3,16 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Diagnostics export lists the installed versions of the tracked apps (Android 11+ package visibility). -->
+    <queries>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.snapchat.android" />
+    </queries>
+
     <!-- allowBackup=false: viewing history is personal and stays on this device only. -->
     <application
         android:name=".ReelApp"
