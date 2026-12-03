@@ -15,7 +15,8 @@ import com.reelcounter.app.R
 /**
  * Quick Settings tile to pause Reel Counter in one tap, for UPI / banking apps that refuse to run
  * while any accessibility service is on. On: tapping turns the service off. Off: tapping opens
- * Accessibility settings, where the user turns it back on (apps can't re-enable themselves).
+ * Accessibility settings, where the user turns it back on. When it was switched off automatically
+ * for a payment app and Reel Counter holds WRITE_SECURE_SETTINGS, tapping turns it back on directly.
  */
 class PauseTileService : TileService() {
 
@@ -32,6 +33,8 @@ class PauseTileService : TileService() {
         if (isLive() && ServiceStatus.pauseTracking()) {
             render(on = false)
             Toast.makeText(this, R.string.pause_done, Toast.LENGTH_LONG).show()
+        } else if (PaymentPauser.isPaused(this) && PaymentPauser.canWriteSecureSettings(this) && PaymentPauser.resume(this)) {
+            render(on = true)
         } else {
             openAccessibilitySettings()
         }

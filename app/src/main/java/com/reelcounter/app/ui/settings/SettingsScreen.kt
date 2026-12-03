@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Summarize
@@ -163,7 +162,6 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
                     },
                     modifier = Modifier.clickable { openAccessibility(context) },
                 )
-                PauseForPaymentsRow(serviceRunning = running)
                 ListItem(
                     colors = transparentListItem(),
                     leadingContent = { RowIcon(Icons.Rounded.Notifications) },
@@ -208,6 +206,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
         } else {
             item(key = "limit") { LimitGroup(s, vm) }
             item(key = "apps") { AppsGroup(s, vm) }
+            item(key = "payments") { AutoPauseGroup(s, vm) }
             item(key = "overlay") { OverlayGroup(s, vm) }
             item(key = "alerts") { AlertsGroup(s, vm) }
         }
@@ -309,29 +308,6 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
 }
 
 // ---------------------------------------------------------------- Groups
-
-/** One-tap pause for UPI / bank apps that refuse to run while any accessibility service is on. */
-@Composable
-private fun PauseForPaymentsRow(serviceRunning: Boolean) {
-    if (!serviceRunning) return // nothing to pause
-    val context = LocalContext.current
-    val pausedMsg = stringResource(R.string.pause_done)
-    ListItem(
-        colors = transparentListItem(),
-        leadingContent = { RowIcon(Icons.Rounded.Pause) },
-        headlineContent = { Text(stringResource(R.string.pause_settings_title)) },
-        supportingContent = { Text(stringResource(R.string.pause_settings_desc)) },
-        trailingContent = {
-            FilledTonalButton(onClick = {
-                if (ServiceStatus.pauseTracking()) {
-                    Toast.makeText(context, pausedMsg, Toast.LENGTH_LONG).show()
-                }
-            }) {
-                Text(stringResource(R.string.pause_settings_button))
-            }
-        },
-    )
-}
 
 @Composable
 private fun LimitGroup(s: AppSettings, vm: SettingsViewModel) {

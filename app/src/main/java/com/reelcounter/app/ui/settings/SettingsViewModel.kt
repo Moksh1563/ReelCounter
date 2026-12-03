@@ -90,6 +90,10 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
         viewModelScope.launch { repo.settings.setBreakEvery(every) }
     }
 
+    fun setAutoPausePayments(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setAutoPausePayments(enabled) }
+    }
+
     fun setWeeklyReport(enabled: Boolean) {
         viewModelScope.launch {
             repo.settings.setWeeklyReport(enabled)

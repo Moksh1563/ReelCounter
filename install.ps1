@@ -3,8 +3,14 @@
 #
 #   .\install.ps1            build + install
 #   .\install.ps1 -NoBuild   install the last build
+#   .\install.ps1 -GrantOnly only grant the payment-app permissions (no build, no install)
+#
+# After installing it grants two permissions only adb can give, so Reel Counter can switch itself
+# off while a payment (UPI) app is open and back on when you leave it:
+#   WRITE_SECURE_SETTINGS  turn its own accessibility service off and on
+#   GET_USAGE_STATS        see which app is in front (only app names), to turn back on at once
 
-param([switch]$NoBuild)
+param([switch]$NoBuild, [switch]$GrantOnly)
 $ErrorActionPreference = 'Stop'
 
 $tools = Join-Path $env:USERPROFILE 'android-build'
@@ -12,19 +18,49 @@ $env:JAVA_HOME = Join-Path $tools 'jdk'
 $adb = Join-Path $tools 'sdk\platform-tools\adb.exe'
 $apk = Join-Path $PSScriptRoot 'app\build\outputs\apk\release\app-release.apk'
 
+$package = 'com.reelcounter.app'
+
+function Grant-PaymentPause {
+    # A failed grant is a warning, not an error: adb writing to stderr must not stop the script.
+    $ErrorActionPreference = 'Continue'
+    & $adb shell pm grant $package android.permission.WRITE_SECURE_SETTINGS
+    if ($LASTEXITCODE -eq 0) {
+        Write-Output 'Granted WRITE_SECURE_SETTINGS (automatic pause in payment apps).'
+    } else {
+        Write-Warning 'Could not grant WRITE_SECURE_SETTINGS. Automatic pause stays off; use the Quick Settings tile. (Some phones, e.g. Xiaomi, need "USB debugging (Security settings)" turned on.)'
+    }
+    & $adb shell appops set $package GET_USAGE_STATS allow
+    if ($LASTEXITCODE -eq 0) {
+        Write-Output 'Granted usage access (turns back on as soon as you leave the payment app).'
+    } else {
+        Write-Warning 'Could not grant usage access. Tracking turns back on 5 minutes after a payment app instead; you can allow Usage access in the app settings.'
+    }
+}
+
+function Assert-Phone {
+    $devices = & $adb devices | Select-String -Pattern "`tdevice$"
+    if (-not $devices) {
+        throw 'No phone found. Plug it in, turn on USB debugging (Settings > Developer options), and tap Allow on the phone.'
+    }
+}
+
+if ($GrantOnly) {
+    Assert-Phone
+    Grant-PaymentPause
+    return
+}
+
 if (-not $NoBuild) {
     & (Join-Path $PSScriptRoot 'gradlew.bat') -p $PSScriptRoot assembleRelease --console=plain -q
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 }
 if (-not (Test-Path $apk)) { throw "No APK at $apk; run without -NoBuild" }
 
-$devices = & $adb devices | Select-String -Pattern "`tdevice$"
-if (-not $devices) {
-    throw 'No phone found. Plug it in, turn on USB debugging (Settings > Developer options), and tap Allow on the phone.'
-}
+Assert-Phone
 
 & $adb install -r $apk
 if ($LASTEXITCODE -ne 0) {
     throw 'Install failed. If the phone has a version signed with a different key, export your data in the app, uninstall it, and run this again.'
 }
+Grant-PaymentPause
 Write-Output 'Installed. Open Reel Counter on the phone.'

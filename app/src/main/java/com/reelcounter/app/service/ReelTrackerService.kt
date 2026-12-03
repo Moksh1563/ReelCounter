@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -114,6 +113,13 @@ class ReelTrackerService : AccessibilityService() {
      */
     private var frontTracked = false
     private var frontCheckedAt = 0L
+
+    /** UPI / payment apps on this phone (package names only); see [onPaymentAppFront]. */
+    @Volatile
+    private var paymentApps: Set<String> = emptySet()
+
+    /** Reloads [paymentApps] when apps are installed or updated; main thread only. */
+    private var packageReceiver: BroadcastReceiver? = null
 
     /** Screen off ends sessions; screen on / unlock / clock changes re-check the bubble and day. */
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -232,6 +238,9 @@ class ReelTrackerService : AccessibilityService() {
                 Log.w(TAG, "Screen-off receiver registration failed", e)
             }
         }
+        watchPackageChanges()
+        loadPaymentApps(scope)
+        PaymentPauser.onServiceRunning(this)
         ServiceStatus.setRunning(true)
         // disableSelf() switches the service off in Accessibility settings (API 24+).
         ServiceStatus.setPauser { handler.post { safely { disableSelf() } } }
@@ -278,12 +287,37 @@ class ReelTrackerService : AccessibilityService() {
             }
             receiverRegistered = false
         }
+        packageReceiver?.let { PaymentApps.stopWatchingInstalls(this, it) }
+        packageReceiver = null
         serviceScope?.cancel()
         serviceScope = null
         ServiceStatus.setRunning(false)
         ServiceStatus.setLiveFeed(null)
         markStopped()
         super.onDestroy()
+    }
+
+    /** A payment app installed or updated while the service runs is picked up without a restart. */
+    private fun watchPackageChanges() {
+        if (packageReceiver != null) return
+        packageReceiver = PaymentApps.watchInstalls(this) { serviceScope?.let { loadPaymentApps(it) } }
+    }
+
+    /** Finds the payment apps (package names only) and lets their window changes reach [handleEvent]. */
+    private fun loadPaymentApps(scope: CoroutineScope) {
+        scope.launch {
+            try {
+                val found = PaymentApps.find(applicationContext)
+                handler.post {
+                    paymentApps = found
+                    safely { PaymentApps.listenTo(this@ReelTrackerService, found) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Listing payment apps failed", e)
+            }
+        }
     }
 
     private fun markStopped() {
@@ -298,6 +332,11 @@ class ReelTrackerService : AccessibilityService() {
     private fun handleEvent(event: AccessibilityEvent) {
         if (!settingsLoaded) return
         val pkg = event.packageName?.toString() ?: return
+        if (PaymentPausePolicy.isPaymentApp(pkg, paymentApps)) {
+            // Package name only: a payment app's window content is never read.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) onPaymentAppFront(pkg)
+            return
+        }
         val app = TrackedApp.fromPackage(pkg) ?: return
         val now = System.currentTimeMillis()
 
@@ -323,6 +362,30 @@ class ReelTrackerService : AccessibilityService() {
                 evaluateFeed(app, event.windowId, now, force = false)
                 if (engine.currentFeed == app) handleScroll(app, event, now)
             }
+        }
+    }
+
+    /**
+     * A payment (UPI) app came to the front: take every window down, end the session, and (if
+     * allowed) switch the whole service off until the user leaves it (see [PaymentPauser]).
+     */
+    private fun onPaymentAppFront(pkg: String) {
+        frontTracked = false
+        frontCheckedAt = System.currentTimeMillis()
+        flush()
+        drainPendingLandings()
+        overlay?.hide()
+        limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
+        handler.removeCallbacks(frontCheckRunnable)
+        val pause = PaymentPausePolicy.shouldPause(
+            pkg,
+            paymentApps,
+            autoPause = settings.autoPausePayments,
+            canWriteSecure = PaymentPauser.canWriteSecureSettings(this),
+        )
+        DiagnosticsLog.log(DiagnosticsLog.SERVICE, "payment app in front: $pkg pause=$pause")
+        if (pause && !PaymentPauser.pause(this, pkg)) {
+            DiagnosticsLog.log(DiagnosticsLog.SERVICE, "auto-pause failed (permission missing)")
         }
     }
 
@@ -726,33 +789,6 @@ class ReelTrackerService : AccessibilityService() {
         } catch (e: Exception) {
             Log.w(TAG, "Swallowed exception in service callback", e)
             DiagnosticsLog.log(DiagnosticsLog.ERROR, e.javaClass.simpleName) // class name only, never the message
-        }
-    }
-
-    /** Process-lifetime, strictly ordered queue for database writes. Never cancelled. */
-    private object Persister {
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-
-        init {
-            scope.launch {
-                for (job in queue) {
-                    try {
-                        job()
-                    } catch (e: CancellationException) {
-                        // The scope is never cancelled; only stop if it really was.
-                        if (!isActive) throw e
-                        Log.w(TAG, "Persist job cancelled", e)
-                    } catch (e: Exception) {
-                        // A failed write must not stop the queue.
-                        Log.w(TAG, "Persist job failed", e)
-                    }
-                }
-            }
-        }
-
-        fun submit(job: suspend () -> Unit) {
-            queue.trySend(job)
         }
     }
 

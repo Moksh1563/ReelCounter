@@ -8,6 +8,7 @@ import com.reelcounter.app.notify.Notifications
 import com.reelcounter.app.notify.SummaryScheduler
 import com.reelcounter.app.notify.WeeklyScheduler
 import com.reelcounter.app.service.DiagnosticsLog
+import com.reelcounter.app.service.PaymentPauser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,14 @@ class ReelApp : Application() {
         Notifications.createChannels(this)
         SummaryScheduler.reschedule(this, ExistingWorkPolicy.KEEP)
         WeeklyScheduler.reschedule(this, ExistingWorkPolicy.KEEP)
+        // Safety: tracking switched off for a payment app is never left off (e.g. after a reboot).
+        appScope.launch {
+            try {
+                PaymentPauser.checkOnStart(this@ReelApp)
+            } catch (e: Exception) {
+                Log.w(TAG, "Payment pause check failed", e)
+            }
+        }
         appScope.launch {
             try {
                 ReelRepository.get(this@ReelApp).settings.settings

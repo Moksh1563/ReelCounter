@@ -113,7 +113,6 @@
     <ID>TooGenericExceptionCaught:OverlayController.kt$OverlayController.DragListener$ex: Exception</ID>
     <ID>TooGenericExceptionCaught:ReelApp.kt$ReelApp$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ReelTrackerService.kt$ReelTrackerService$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ReelTrackerService.kt$ReelTrackerService.Persister$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ReelWidget.kt$ReelWidget$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ReelWidgetProvider.kt$ReelWidgetProvider$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ServiceStatus.kt$ServiceStatus$e: Exception</ID>

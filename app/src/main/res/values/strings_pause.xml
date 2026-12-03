@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Quick Settings tile and Settings row to pause tracking for UPI / banking apps. -->
     <string name="pause_tile_label">Reel Counter</string>
     <string name="pause_tile_on">Tracking · tap to pause</string>
     <string name="pause_tile_off">Paused · tap to resume</string>
     <string name="pause_done">Reel Counter is paused. Turn it back on from this tile or Accessibility settings.</string>
-    <string name="pause_settings_title">Pause for payments</string>
-    <string name="pause_settings_desc">Some UPI and bank apps won\'t open while any accessibility service is on. Pause here, pay, then turn Reel Counter back on. Tip: add the \"Reel Counter\" tile to Quick Settings to do it in one tap.</string>
-    <string name="pause_settings_button">Pause</string>
+    <!-- Settings: automatic pause while a payment (UPI) app is open. -->
+    <string name="auto_pause_group">Payment apps</string>
+    <string name="auto_pause_title">Automatic pause in payment apps</string>
+    <string name="auto_pause_on">On: Reel Counter turns itself off while a payment app is open and back on when you leave.</string>
+    <string name="auto_pause_off">Off: payment apps that refuse to run with an accessibility service on may not open.</string>
+    <string name="auto_pause_paused_now">Paused now: a payment app is open.</string>
+    <string name="auto_pause_needs_usage">Turns back on 5 minutes after (allow Usage access for instant resume).</string>
+    <string name="auto_pause_usage_button">Allow</string>
+    <string name="auto_pause_setup" tools:ignore="Typos">One-time setup needed: connect the phone to the PC and run install.ps1 (it grants the permission). Until then, use the Quick Settings tile.</string>
+    <plurals name="auto_pause_detected">
+        <item quantity="one">Detected %d payment app</item>
+        <item quantity="other">Detected %d payment apps</item>
+    </plurals>
 </resources>

@@ -52,6 +52,8 @@ data class AppSettings(
     val weeklyReport: Boolean = true,
     /** Record a diagnostics log (no screen text) to help fix detection. */
     val diagnostics: Boolean = false,
+    /** Switch tracking off automatically while a payment (UPI) app is open, and back on after. */
+    val autoPausePayments: Boolean = true,
 ) {
     /** Limit for [app]: its own limit if set, else 0 (none). The overall [dailyLimit] is separate. */
     fun limitFor(app: TrackedApp): Int = appLimits[app.name] ?: 0
@@ -59,8 +61,10 @@ data class AppSettings(
 
 object OverlayMode {
     const val OFF = 0
+
     /** Only while a Reels / Shorts feed is on screen. */
     const val IN_FEED = 1
+
     /** All the time while the tracker is running. */
     const val ALWAYS = 2
 }
@@ -82,6 +86,7 @@ class SettingsRepository(private val context: Context) {
         val BREAK_EVERY = intPreferencesKey("break_every")
         val WEEKLY_REPORT = booleanPreferencesKey("weekly_report")
         val DIAGNOSTICS = booleanPreferencesKey("diagnostics")
+        val AUTO_PAUSE_PAYMENTS = booleanPreferencesKey("auto_pause_payments")
 
         fun appLimit(app: TrackedApp) = intPreferencesKey("app_limit_${app.name}")
     }
@@ -89,27 +94,28 @@ class SettingsRepository(private val context: Context) {
     val settings: Flow<AppSettings> = context.dataStore.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
         .map { p ->
-        val d = AppSettings()
-        AppSettings(
-            dailyLimit = p[K.DAILY_LIMIT] ?: d.dailyLimit,
-            enabledApps = p[K.ENABLED_APPS] ?: d.enabledApps,
-            limitAlerts = p[K.LIMIT_ALERTS] ?: d.limitAlerts,
-            dailySummary = p[K.DAILY_SUMMARY] ?: d.dailySummary,
-            summaryHour = p[K.SUMMARY_HOUR] ?: d.summaryHour,
-            milestoneEvery = p[K.MILESTONE_EVERY] ?: d.milestoneEvery,
-            overlayMode = p[K.OVERLAY_MODE] ?: d.overlayMode,
-            overlayX = p[K.OVERLAY_X] ?: d.overlayX,
-            overlayY = p[K.OVERLAY_Y] ?: d.overlayY,
-            appLimits = TrackedApp.entries
-                .mapNotNull { app -> p[K.appLimit(app)]?.takeIf { it > 0 }?.let { app.name to it } }
-                .toMap(),
-            enforceLimits = p[K.ENFORCE_LIMITS] ?: d.enforceLimits,
-            snoozeMinutes = p[K.SNOOZE_MINUTES] ?: d.snoozeMinutes,
-            breakEvery = p[K.BREAK_EVERY] ?: d.breakEvery,
-            weeklyReport = p[K.WEEKLY_REPORT] ?: d.weeklyReport,
-            diagnostics = p[K.DIAGNOSTICS] ?: d.diagnostics,
-        )
-    }
+            val d = AppSettings()
+            AppSettings(
+                dailyLimit = p[K.DAILY_LIMIT] ?: d.dailyLimit,
+                enabledApps = p[K.ENABLED_APPS] ?: d.enabledApps,
+                limitAlerts = p[K.LIMIT_ALERTS] ?: d.limitAlerts,
+                dailySummary = p[K.DAILY_SUMMARY] ?: d.dailySummary,
+                summaryHour = p[K.SUMMARY_HOUR] ?: d.summaryHour,
+                milestoneEvery = p[K.MILESTONE_EVERY] ?: d.milestoneEvery,
+                overlayMode = p[K.OVERLAY_MODE] ?: d.overlayMode,
+                overlayX = p[K.OVERLAY_X] ?: d.overlayX,
+                overlayY = p[K.OVERLAY_Y] ?: d.overlayY,
+                appLimits = TrackedApp.entries
+                    .mapNotNull { app -> p[K.appLimit(app)]?.takeIf { it > 0 }?.let { app.name to it } }
+                    .toMap(),
+                enforceLimits = p[K.ENFORCE_LIMITS] ?: d.enforceLimits,
+                snoozeMinutes = p[K.SNOOZE_MINUTES] ?: d.snoozeMinutes,
+                breakEvery = p[K.BREAK_EVERY] ?: d.breakEvery,
+                weeklyReport = p[K.WEEKLY_REPORT] ?: d.weeklyReport,
+                diagnostics = p[K.DIAGNOSTICS] ?: d.diagnostics,
+                autoPausePayments = p[K.AUTO_PAUSE_PAYMENTS] ?: d.autoPausePayments,
+            )
+        }
 
     /** 0 removes the per-app limit. */
     suspend fun setAppLimit(app: TrackedApp, v: Int) {
@@ -134,6 +140,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDiagnostics(v: Boolean) {
         context.dataStore.edit { it[K.DIAGNOSTICS] = v }
+    }
+
+    suspend fun setAutoPausePayments(v: Boolean) {
+        context.dataStore.edit { it[K.AUTO_PAUSE_PAYMENTS] = v }
     }
 
     suspend fun setOverlayMode(v: Int) {
