@@ -64,9 +64,9 @@
     <string name="ui_settings_group_alerts">Notifications</string>
     <string name="ui_settings_group_overlay">Floating counter</string>
     <string name="ui_settings_overlay">Show count over apps</string>
-    <string name="ui_settings_overlay_desc">A small bubble with today\'s total from all apps. Drag it anywhere; it turns red past your limit.</string>
+    <string name="ui_settings_overlay_desc">A small bubble with today\'s total. Drag it anywhere; it turns red past your limit. It only appears inside Instagram and YouTube, never over other apps such as UPI or bank apps.</string>
     <string name="ui_settings_overlay_in_feed">While watching reels</string>
-    <string name="ui_settings_overlay_always">Always</string>
+    <string name="ui_settings_overlay_always">Anywhere in Instagram &amp; YouTube</string>
     <string name="ui_settings_group_data">Your data</string>
     <string name="ui_settings_group_about">About</string>
 

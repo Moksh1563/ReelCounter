@@ -86,6 +86,12 @@ class LimitGuard(
         handler.postDelayed(snoozeEndRunnable, minutes * MINUTE_MS + SNOOZE_SLACK_MS)
     }
 
+    /** True when [app] has reached a limit and isn't snoozed: a cover would appear in its feed. */
+    fun wantsCover(app: TrackedApp, state: LimitState, settings: AppSettings, now: Long): Boolean {
+        expireSnoozeIfNewDay(now)
+        return LimitPolicy.blockReason(app, state, settings, snoozedUntil, now) != null
+    }
+
     private fun expireSnoozeIfNewDay(now: Long) {
         val day = snoozeDay ?: return
         if (Days.keyOf(now) != day) {

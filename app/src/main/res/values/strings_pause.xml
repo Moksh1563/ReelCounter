@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quick Settings tile and Settings row to pause tracking for UPI / banking apps. -->
+    <string name="pause_tile_label">Reel Counter</string>
+    <string name="pause_tile_on">Tracking · tap to pause</string>
+    <string name="pause_tile_off">Paused · tap to resume</string>
+    <string name="pause_done">Reel Counter is paused. Turn it back on from this tile or Accessibility settings.</string>
+    <string name="pause_settings_title">Pause for payments</string>
+    <string name="pause_settings_desc">Some UPI and bank apps won\'t open while any accessibility service is on. Pause here, pay, then turn Reel Counter back on. Tip: add the \"Reel Counter\" tile to Quick Settings to do it in one tap.</string>
+    <string name="pause_settings_button">Pause</string>
+</resources>

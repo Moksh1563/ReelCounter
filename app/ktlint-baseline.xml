@@ -110,9 +110,6 @@
     <file name="src/main/java/com/reelcounter/app/service/ReelFingerprint.kt">
         <error line="38" column="131" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/main/java/com/reelcounter/app/service/ServiceStatus.kt">
-        <error line="51" column="48" source="standard:function-signature" />
-    </file>
     <file name="src/main/java/com/reelcounter/app/ui/Format.kt">
         <error line="52" column="40" source="standard:function-signature" />
         <error line="57" column="36" source="standard:function-signature" />
@@ -189,23 +186,6 @@
     <file name="src/main/java/com/reelcounter/app/ui/settings/CsvImporter.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="124" column="58" source="standard:function-signature" />
-    </file>
-    <file name="src/main/java/com/reelcounter/app/ui/settings/SettingsScreen.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="103" column="87" source="standard:trailing-comma-on-call-site" />
-        <error line="118" column="52" source="standard:trailing-comma-on-call-site" />
-        <error line="150" column="122" source="standard:trailing-comma-on-call-site" />
-        <error line="151" column="30" source="standard:trailing-comma-on-call-site" />
-        <error line="172" column="59" source="standard:multiline-if-else" />
-        <error line="173" column="38" source="standard:multiline-if-else" />
-        <error line="173" column="76" source="standard:trailing-comma-on-call-site" />
-        <error line="174" column="30" source="standard:trailing-comma-on-call-site" />
-        <error line="372" column="59" source="standard:trailing-comma-on-call-site" />
-        <error line="426" column="34" source="standard:multiline-if-else" />
-        <error line="427" column="26" source="standard:multiline-if-else" />
-        <error line="427" column="83" source="standard:trailing-comma-on-call-site" />
-        <error line="553" column="67" source="standard:function-signature" />
-        <error line="576" column="51" source="standard:function-signature" />
     </file>
     <file name="src/main/java/com/reelcounter/app/ui/settings/SettingsViewModel.kt">
         <error line="3" column="1" source="standard:import-ordering" />

@@ -30,6 +30,25 @@ object ServiceStatus {
         _liveFeed.value = app
     }
 
+    /** Set by the running service: turns it off (see [pauseTracking]). */
+    @Volatile private var pauser: (() -> Unit)? = null
+
+    internal fun setPauser(pause: (() -> Unit)?) {
+        pauser = pause
+    }
+
+    /**
+     * Turns tracking off through Android's own accessibility switch, for UPI / banking apps that
+     * refuse to run while any accessibility service is on. Turning it back on is done by the user
+     * (Quick Settings tile or Accessibility settings): apps can't re-enable themselves.
+     * Returns false when the service isn't running.
+     */
+    fun pauseTracking(): Boolean {
+        val pause = pauser ?: return false
+        pause()
+        return true
+    }
+
     /** True when the user has enabled [ReelTrackerService] in Accessibility settings. */
     fun isEnabled(context: Context): Boolean {
         val expected = ComponentName(context, ReelTrackerService::class.java)
@@ -48,6 +67,5 @@ object ServiceStatus {
     }
 
     /** Intent that opens the system Accessibility settings screen. */
-    fun accessibilitySettingsIntent(): Intent =
-        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun accessibilitySettingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

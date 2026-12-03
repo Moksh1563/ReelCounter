@@ -14,10 +14,10 @@ import android.os.PowerManager
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.Days
-import com.reelcounter.app.data.OverlayMode
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.notify.Notifications
@@ -105,6 +105,15 @@ class ReelTrackerService : AccessibilityService() {
     private val timerRunnable = Runnable { safely { dispatch(engine.tick(System.currentTimeMillis())) } }
     private val watchdogRunnable = Runnable { safely { onWatchdog() } }
     private val frontCheckRunnable = Runnable { safely { onFrontCheck() } }
+
+    /**
+     * Whether Instagram/YouTube was the app in front at the last check (main thread only). Every
+     * overlay window may appear only while this is true: UPI / banking apps refuse taps while
+     * another app draws over them. Set only by [checkFrontNow], never from events: a tracked app
+     * in picture-in-picture still sends events while a payment app is in front.
+     */
+    private var frontTracked = false
+    private var frontCheckedAt = 0L
 
     /** Screen off ends sessions; screen on / unlock / clock changes re-check the bubble and day. */
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -224,6 +233,8 @@ class ReelTrackerService : AccessibilityService() {
             }
         }
         ServiceStatus.setRunning(true)
+        // disableSelf() switches the service off in Accessibility settings (API 24+).
+        ServiceStatus.setPauser { handler.post { safely { disableSelf() } } }
         ServiceStatus.setLiveFeed(null)
         DiagnosticsLog.updateStatus { it.copy(serviceRunning = true) }
         DiagnosticsLog.log(DiagnosticsLog.SERVICE, "connected")
@@ -276,6 +287,7 @@ class ReelTrackerService : AccessibilityService() {
     }
 
     private fun markStopped() {
+        ServiceStatus.setPauser(null)
         lastDiagState = null
         DiagnosticsLog.updateStatus { it.copy(serviceRunning = false, feedState = "-") }
         DiagnosticsLog.log(DiagnosticsLog.SERVICE, "stopped")
@@ -450,16 +462,72 @@ class ReelTrackerService : AccessibilityService() {
 
     // ------------------------------------------------------------------ limits
 
-    /** Shows or hides the time's-up screen for the feed on screen (never when locked or off). */
+    /**
+     * Shows or hides the time's-up screen for the feed on screen. Never when locked or off, and
+     * never unless Instagram/YouTube is really the app in front (see [frontTracked]).
+     */
     private fun refreshLimits() {
         val guard = limitGuard ?: return
         if (!settingsLoaded) return
-        val inUse = (powerManager?.isInteractive ?: true) && !(keyguardManager?.isKeyguardLocked ?: false)
-        guard.update(if (inUse) engine.currentFeed else null, limitState, settings, System.currentTimeMillis())
-        // Leaving the feed sends no event (packageNames filter), so whatever the bubble setting,
-        // poll the front app while the cover is up and take it down once the feed is gone.
-        if (guard.isBlocking) {
-            handler.removeCallbacks(frontCheckRunnable)
+        val now = System.currentTimeMillis()
+        val feed = if (inUse()) engine.currentFeed else null
+        // Read the front app only when a cover is up or about to appear (a limit is reached).
+        val relevant = feed != null && (guard.isShowing || guard.wantsCover(feed, limitState, settings, now))
+        val allowed = relevant && overlayAllowed(alreadyShowing = guard.isShowing)
+        guard.update(if (allowed) feed else null, limitState, settings, now)
+        scheduleFrontPoll()
+    }
+
+    private fun inUse(): Boolean = (powerManager?.isInteractive ?: true) && !(keyguardManager?.isKeyguardLocked ?: false)
+
+    /**
+     * May a window be (or stay) on screen? A window already showing relies on the last poll
+     * ([scheduleFrontPoll] re-checks every [FRONT_CHECK_MS]); a window about to appear checks the
+     * front app first, so nothing is ever drawn over a payment app.
+     */
+    private fun overlayAllowed(alreadyShowing: Boolean): Boolean = if (alreadyShowing) frontTracked else checkFrontNow(force = true)
+
+    /**
+     * Reads which app is in front, and every other app window on screen (split screen, floating
+     * windows): all must be Instagram/YouTube. Only a recent "no" is reused (for
+     * [FRONT_CACHE_MS] unless [force]); a "yes" that could add a window is always read fresh.
+     */
+    private fun checkFrontNow(force: Boolean): Boolean {
+        val now = System.currentTimeMillis()
+        if (!force && !frontTracked && now - frontCheckedAt in 0 until FRONT_CACHE_MS) return false
+        val pkg = try {
+            val root = activeRootNoPrefetch()
+            val p = root?.packageName?.toString()
+            root?.recycleCompat()
+            p
+        } catch (e: Exception) {
+            null
+        }
+        val enabled = settings.enabledApps
+        frontTracked = OverlayGate.isTrackedFront(pkg, enabled) &&
+            OverlayGate.allAppWindowsTracked(appWindowPackages(), enabled)
+        frontCheckedAt = now
+        return frontTracked
+    }
+
+    /** Package of every visible app window (not system bars, keyboard or PiP); null if unreadable. */
+    private fun appWindowPackages(): List<String?> = try {
+        windows
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
+            .map { w ->
+                val root = w.root
+                val p = root?.packageName?.toString()
+                root?.recycleCompat()
+                p
+            }
+    } catch (e: Exception) {
+        listOf(null) // can't tell: treat as an unknown window, so nothing is drawn
+    }
+
+    /** While any window is up, re-check the front app often enough that leaving removes it at once. */
+    private fun scheduleFrontPoll() {
+        handler.removeCallbacks(frontCheckRunnable)
+        if (overlay?.isShowing == true || limitGuard?.isShowing == true) {
             handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
         }
     }
@@ -471,26 +539,18 @@ class ReelTrackerService : AccessibilityService() {
         val ov = overlay ?: return
         val s = settings
         val count = todayCount
-        // Never on the lock screen or with the screen off; never before the real count is known.
-        val inUse = (powerManager?.isInteractive ?: true) && !(keyguardManager?.isKeyguardLocked ?: false)
-        val want = settingsLoaded && count != null && inUse && when (s.overlayMode) {
-            OverlayMode.ALWAYS -> true
-            OverlayMode.IN_FEED -> engine.currentFeed != null
-            else -> false
-        }
+        // Never on the lock screen or with the screen off; never before the real count is known;
+        // never over another app (checked last, so the front app is only read when needed).
+        val want = settingsLoaded && count != null &&
+            OverlayGate.bubbleWanted(s.overlayMode, inFeed = engine.currentFeed != null, trackedFront = true, inUse = inUse()) &&
+            overlayAllowed(alreadyShowing = ov.isShowing)
         if (want && count != null) {
             ov.update(count, s.dailyLimit) // before show(): the first render never pulses
             ov.show(s.overlayX, s.overlayY)
         } else {
             ov.hide()
         }
-        // Leaving to the launcher or a non-tracked app sends no event (packageNames filter), so
-        // while the in-feed bubble is up, poll the front app cheaply to hide it promptly.
-        handler.removeCallbacks(frontCheckRunnable)
-        // Also while the time's-up cover is up, so this never cancels the poll refreshLimits starts.
-        if ((want && s.overlayMode == OverlayMode.IN_FEED) || limitGuard?.isBlocking == true) {
-            handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
-        }
+        scheduleFrontPoll()
     }
 
     /**
@@ -499,31 +559,17 @@ class ReelTrackerService : AccessibilityService() {
      * and idle timeout still decide that.
      */
     private fun onFrontCheck() {
-        val pkg = try {
-            val root = activeRootNoPrefetch()
-            val p = root?.packageName?.toString()
-            root?.recycleCompat()
-            p
-        } catch (e: Exception) {
-            null
-        }
-        val front = TrackedApp.fromPackage(pkg)
-        // null = unknown, System UI = notification shade / dialogs over the feed: keep showing.
-        val elsewhere = pkg != null && pkg != SYSTEM_UI_PACKAGE &&
-            (front == null || front.name !in settings.enabledApps)
-        if (elsewhere) {
-            overlay?.hide()
-            limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
-            // Keep polling while the session is open (any bubble setting): the bubble returns if
-            // the user comes straight back, and a cover re-shown by a later refreshLimits comes
-            // down again within FRONT_CHECK_MS.
-            if (engine.currentFeed != null) {
-                handler.removeCallbacks(frontCheckRunnable)
-                handler.postDelayed(frontCheckRunnable, FRONT_CHECK_MS)
-            }
-        } else {
+        if (checkFrontNow(force = true)) {
             refreshOverlay()
+            refreshLimits()
+            return
         }
+        // Another app (a UPI / payment app, the launcher, the notification shade, or an unknown
+        // window) is in front: take every window down now. Coming back to Instagram/YouTube
+        // sends events, and the next refresh shows them again after a fresh front check.
+        overlay?.hide()
+        limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
+        scheduleFrontPoll()
     }
 
     /** Root of the active window without prefetching its subtree (only the package is needed). */
@@ -629,7 +675,16 @@ class ReelTrackerService : AccessibilityService() {
             DiagnosticsLog.log(DiagnosticsLog.COUNT, "${action.app.name} recorded=$recorded fingerprint=${fingerprint != null}")
             if (recorded > 0) {
                 val app = action.app
-                handler.post { safely { limitGuard?.onReelCounted(app, settings) } }
+                handler.post {
+                    safely {
+                        // The break nudge is a window too: only over the feed it is about, never
+                        // over an app the user switched to while this reel was being recorded.
+                        if (engine.currentFeed == app && inUse() && checkFrontNow(force = true)) {
+                            limitGuard?.onReelCounted(app, settings)
+                            scheduleFrontPoll()
+                        }
+                    }
+                }
                 val countToday = repository.dao.countForDay(Days.today())
                 try {
                     Notifications.onReelRecorded(ctx, countToday, snapshot)
@@ -706,12 +761,16 @@ class ReelTrackerService : AccessibilityService() {
         const val WATCHDOG_MS = 15_000L
         const val TIMER_SLACK_MS = 50L
         const val WATCHDOG_WINDOW_ID = -1
-        const val FRONT_CHECK_MS = 1_500L
+
+        /** While a window is visible, how often the front app is re-checked. */
+        const val FRONT_CHECK_MS = 500L
+
+        /** A front-app check is reused for this long (refreshes can come in bursts). */
+        const val FRONT_CACHE_MS = 300L
 
         /** Wait for the pager to finish snapping before reading the landed reel. */
         const val FINGERPRINT_SETTLE_MS = 250L
         const val FINGERPRINT_RETRY_MS = 400L
-        const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val MS_PER_SECOND = 1_000L
     }
 }

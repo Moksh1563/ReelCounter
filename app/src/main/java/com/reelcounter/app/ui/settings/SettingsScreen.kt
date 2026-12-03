@@ -13,11 +13,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Summarize
@@ -100,7 +101,7 @@ private val MILESTONES = listOf(0, 10, 25, 50)
 fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(context.applicationContext as Application)
+        factory = SettingsViewModel.factory(context.applicationContext as Application),
     )
     val settings by vm.settings.collectAsStateWithLifecycle()
     val totalCount by vm.totalCount.collectAsStateWithLifecycle()
@@ -115,7 +116,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
     }
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestPermission(),
     ) { granted ->
         notificationsGranted = granted
         askedForNotifications = true
@@ -147,8 +148,8 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
                     supportingContent = {
                         Text(
                             stringResource(
-                                if (on) R.string.ui_settings_accessibility_on else R.string.ui_settings_accessibility_off
-                            )
+                                if (on) R.string.ui_settings_accessibility_on else R.string.ui_settings_accessibility_off,
+                            ),
                         )
                     },
                     trailingContent = {
@@ -162,6 +163,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
                     },
                     modifier = Modifier.clickable { openAccessibility(context) },
                 )
+                PauseForPaymentsRow(serviceRunning = running)
                 ListItem(
                     colors = transparentListItem(),
                     leadingContent = { RowIcon(Icons.Rounded.Notifications) },
@@ -169,9 +171,12 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
                     supportingContent = {
                         Text(
                             stringResource(
-                                if (notificationsGranted) R.string.ui_settings_notifications_on
-                                else R.string.ui_settings_notifications_off
-                            )
+                                if (notificationsGranted) {
+                                    R.string.ui_settings_notifications_on
+                                } else {
+                                    R.string.ui_settings_notifications_off
+                                },
+                            ),
                         )
                     },
                     trailingContent = {
@@ -305,6 +310,29 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
 
 // ---------------------------------------------------------------- Groups
 
+/** One-tap pause for UPI / bank apps that refuse to run while any accessibility service is on. */
+@Composable
+private fun PauseForPaymentsRow(serviceRunning: Boolean) {
+    if (!serviceRunning) return // nothing to pause
+    val context = LocalContext.current
+    val pausedMsg = stringResource(R.string.pause_done)
+    ListItem(
+        colors = transparentListItem(),
+        leadingContent = { RowIcon(Icons.Rounded.Pause) },
+        headlineContent = { Text(stringResource(R.string.pause_settings_title)) },
+        supportingContent = { Text(stringResource(R.string.pause_settings_desc)) },
+        trailingContent = {
+            FilledTonalButton(onClick = {
+                if (ServiceStatus.pauseTracking()) {
+                    Toast.makeText(context, pausedMsg, Toast.LENGTH_LONG).show()
+                }
+            }) {
+                Text(stringResource(R.string.pause_settings_button))
+            }
+        },
+    )
+}
+
 @Composable
 private fun LimitGroup(s: AppSettings, vm: SettingsViewModel) {
     SettingsGroup(stringResource(R.string.ui_settings_group_limit)) {
@@ -369,7 +397,7 @@ private fun AppsGroup(s: AppSettings, vm: SettingsViewModel) {
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(app.uiColor())
+                                .background(app.uiColor()),
                         )
                     }
                 },
@@ -423,8 +451,11 @@ private fun AlertsGroup(s: AppSettings, vm: SettingsViewModel) {
             headlineContent = { Text(stringResource(R.string.ui_settings_limit_alert)) },
             supportingContent = {
                 Text(
-                    if (limitOn) stringResource(R.string.ui_settings_limit_alert_desc, s.dailyLimit)
-                    else stringResource(R.string.ui_settings_limit_alert_no_limit)
+                    if (limitOn) {
+                        stringResource(R.string.ui_settings_limit_alert_desc, s.dailyLimit)
+                    } else {
+                        stringResource(R.string.ui_settings_limit_alert_no_limit)
+                    },
                 )
             },
             trailingContent = {
@@ -550,10 +581,9 @@ internal fun transparentListItem() = ListItemDefaults.colors(containerColor = Co
 
 // ---------------------------------------------------------------- Helpers
 
-private fun hasNotificationPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
+private fun hasNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+    PackageManager.PERMISSION_GRANTED
 
 private fun openAccessibility(context: Context) {
     startSafely(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -573,9 +603,8 @@ private fun startSafely(context: Context, intent: Intent) {
     }
 }
 
-private fun appVersion(context: Context): String =
-    try {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
-    } catch (e: Exception) {
-        "1.0"
-    }
+private fun appVersion(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+} catch (e: Exception) {
+    "1.0"
+}

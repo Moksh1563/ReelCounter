@@ -30,7 +30,8 @@ Some phones (Xiaomi, Oppo, Vivo, Realme, Samsung) kill background services. If c
 - **Weekly report** notification on Sunday evening: this week vs last, daily average, top app, best day, streak.
 - **Diagnostics** (Settings → Diagnostics): shows live what the tracker sees and records a log of screen *structure* and counting decisions — never the text on screen — that you can share to help fix detection.
 - **Home screen widget** with today's count and progress.
-- **Floating counter:** a draggable bubble over other apps showing today's total across all apps. It turns red past your limit. Settings → Floating counter: Off / While watching reels (default) / Always. It is hidden on the lock screen. No extra permission is needed; it uses the accessibility service.
+- **Floating counter:** a draggable bubble showing today's total. It turns red past your limit. Settings → Floating counter: Off / While watching reels (default) / Anywhere in Instagram & YouTube. The bubble, the time's-up screen and break reminders only ever appear while Instagram or YouTube is the app in front — never over other apps (UPI and bank apps refuse taps while another app draws over them) and never on the lock screen. No extra permission is needed; it uses the accessibility service.
+- **Pause for payments:** some UPI and bank apps won't open while any accessibility service is on. Settings → **Pause for payments**, or the **Reel Counter** Quick Settings tile, turns tracking off in one tap; tap the tile again to turn it back on in Accessibility settings.
 
 ## How counting works
 
