@@ -54,6 +54,8 @@ data class AppSettings(
     val diagnostics: Boolean = false,
     /** Switch tracking off automatically while a payment (UPI) app is open, and back on after. */
     val autoPausePayments: Boolean = true,
+    /** Keep the accessibility service off except while Instagram or YouTube is in front. */
+    val onlyInTrackedApps: Boolean = true,
 ) {
     /** Limit for [app]: its own limit if set, else 0 (none). The overall [dailyLimit] is separate. */
     fun limitFor(app: TrackedApp): Int = appLimits[app.name] ?: 0
@@ -87,6 +89,7 @@ class SettingsRepository(private val context: Context) {
         val WEEKLY_REPORT = booleanPreferencesKey("weekly_report")
         val DIAGNOSTICS = booleanPreferencesKey("diagnostics")
         val AUTO_PAUSE_PAYMENTS = booleanPreferencesKey("auto_pause_payments")
+        val ONLY_IN_TRACKED_APPS = booleanPreferencesKey("only_in_tracked_apps")
 
         fun appLimit(app: TrackedApp) = intPreferencesKey("app_limit_${app.name}")
     }
@@ -114,6 +117,7 @@ class SettingsRepository(private val context: Context) {
                 weeklyReport = p[K.WEEKLY_REPORT] ?: d.weeklyReport,
                 diagnostics = p[K.DIAGNOSTICS] ?: d.diagnostics,
                 autoPausePayments = p[K.AUTO_PAUSE_PAYMENTS] ?: d.autoPausePayments,
+                onlyInTrackedApps = p[K.ONLY_IN_TRACKED_APPS] ?: d.onlyInTrackedApps,
             )
         }
 
@@ -144,6 +148,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoPausePayments(v: Boolean) {
         context.dataStore.edit { it[K.AUTO_PAUSE_PAYMENTS] = v }
+    }
+
+    suspend fun setOnlyInTrackedApps(v: Boolean) {
+        context.dataStore.edit { it[K.ONLY_IN_TRACKED_APPS] = v }
     }
 
     suspend fun setOverlayMode(v: Int) {

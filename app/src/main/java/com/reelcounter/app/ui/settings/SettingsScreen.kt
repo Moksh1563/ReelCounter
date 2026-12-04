@@ -86,6 +86,7 @@ import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.OverlayMode
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.service.ServiceStatus
+import com.reelcounter.app.service.WatcherStatus
 import com.reelcounter.app.ui.components.ScreenHeader
 import com.reelcounter.app.ui.formatHour
 import com.reelcounter.app.ui.uiColor
@@ -106,6 +107,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
     val totalCount by vm.totalCount.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val running by ServiceStatus.running.collectAsStateWithLifecycle()
+    val watcher by WatcherStatus.state.collectAsStateWithLifecycle()
 
     var serviceEnabled by remember { mutableStateOf(ServiceStatus.isEnabled(context)) }
     var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
@@ -139,29 +141,8 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
         // ---- Permissions
         item(key = "permissions") {
             SettingsGroup(stringResource(R.string.ui_settings_group_permissions)) {
-                val on = serviceEnabled || running
-                ListItem(
-                    colors = transparentListItem(),
-                    leadingContent = { RowIcon(Icons.Rounded.AccessibilityNew) },
-                    headlineContent = { Text(stringResource(R.string.ui_settings_accessibility)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (on) R.string.ui_settings_accessibility_on else R.string.ui_settings_accessibility_off,
-                            ),
-                        )
-                    },
-                    trailingContent = {
-                        if (on) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        } else {
-                            FilledTonalButton(onClick = { openAccessibility(context) }) {
-                                Text(stringResource(R.string.ui_settings_enable))
-                            }
-                        }
-                    },
-                    modifier = Modifier.clickable { openAccessibility(context) },
-                )
+                // Off by design outside Instagram / YouTube while the watcher runs: not a problem.
+                AccessibilityRow(on = serviceEnabled || running, watcherReady = watcher.running && !watcher.needsSetup)
                 ListItem(
                     colors = transparentListItem(),
                     leadingContent = { RowIcon(Icons.Rounded.Notifications) },
@@ -308,6 +289,34 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
 }
 
 // ---------------------------------------------------------------- Groups
+
+/** Accessibility status: on, ready (switched off by the watcher outside Instagram / YouTube) or off. */
+@Composable
+private fun AccessibilityRow(on: Boolean, watcherReady: Boolean) {
+    val context = LocalContext.current
+    val ready = !on && watcherReady
+    val status = when {
+        on -> R.string.ui_settings_accessibility_on
+        ready -> R.string.watcher_ready
+        else -> R.string.ui_settings_accessibility_off
+    }
+    ListItem(
+        colors = transparentListItem(),
+        leadingContent = { RowIcon(Icons.Rounded.AccessibilityNew) },
+        headlineContent = { Text(stringResource(R.string.ui_settings_accessibility)) },
+        supportingContent = { Text(stringResource(status)) },
+        trailingContent = {
+            if (on || ready) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                FilledTonalButton(onClick = { openAccessibility(context) }) {
+                    Text(stringResource(R.string.ui_settings_enable))
+                }
+            }
+        },
+        modifier = Modifier.clickable { openAccessibility(context) },
+    )
+}
 
 @Composable
 private fun LimitGroup(s: AppSettings, vm: SettingsViewModel) {

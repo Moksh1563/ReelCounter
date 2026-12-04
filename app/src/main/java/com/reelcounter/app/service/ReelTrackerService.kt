@@ -377,6 +377,12 @@ class ReelTrackerService : AccessibilityService() {
         overlay?.hide()
         limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
         handler.removeCallbacks(frontCheckRunnable)
+        if (AppWatcher.isActive(this)) {
+            // "Only on in Instagram & YouTube": off at once, without waiting for the watcher's next check.
+            DiagnosticsLog.log(DiagnosticsLog.WATCHER, "payment app in front: DISABLE $pkg")
+            disableSelf()
+            return
+        }
         val pause = PaymentPausePolicy.shouldPause(
             pkg,
             paymentApps,

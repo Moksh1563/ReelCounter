@@ -7,6 +7,7 @@ import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.notify.Notifications
 import com.reelcounter.app.notify.SummaryScheduler
 import com.reelcounter.app.notify.WeeklyScheduler
+import com.reelcounter.app.service.AppWatcher
 import com.reelcounter.app.service.DiagnosticsLog
 import com.reelcounter.app.service.PaymentPauser
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,16 @@ class ReelApp : Application() {
                 PaymentPauser.checkOnStart(this@ReelApp)
             } catch (e: Exception) {
                 Log.w(TAG, "Payment pause check failed", e)
+            }
+        }
+        // "Only on in Instagram & YouTube": start (or stop) the watcher to match the setting.
+        appScope.launch {
+            try {
+                AppWatcher.sync(this@ReelApp)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Watcher sync failed", e)
             }
         }
         appScope.launch {

@@ -1,10 +1,6 @@
 package com.reelcounter.app.ui.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -36,8 +32,6 @@ import com.reelcounter.app.service.PaymentPauser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val TAG = "PaymentPauseSettings"
-
 /** Snapshot of what the automatic pause can do on this phone right now. */
 private data class PauseAbility(val canWrite: Boolean, val usageAccess: Boolean, val pausedNow: Boolean) {
     companion object {
@@ -62,16 +56,18 @@ internal fun AutoPauseGroup(s: AppSettings, vm: SettingsViewModel) {
         value = withContext(Dispatchers.IO) { PaymentApps.find(context.applicationContext).size }
     }
     SettingsGroup(stringResource(R.string.auto_pause_group)) {
+        WatcherItem(s, vm)
         ListItem(
             colors = transparentListItem(),
             leadingContent = { RowIcon(Icons.Rounded.Pause) },
             headlineContent = { Text(stringResource(R.string.auto_pause_title)) },
-            supportingContent = { AutoPauseStatus(s.autoPausePayments, ability, detected) },
+            supportingContent = { AutoPauseStatus(s, ability, detected) },
             trailingContent = {
                 Switch(checked = s.autoPausePayments, onCheckedChange = vm::setAutoPausePayments)
             },
         )
-        if (s.autoPausePayments && ability.canWrite && !ability.usageAccess) {
+        val autoPauseInUse = s.autoPausePayments && !s.onlyInTrackedApps
+        if (autoPauseInUse && ability.canWrite && !ability.usageAccess) {
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +78,7 @@ internal fun AutoPauseGroup(s: AppSettings, vm: SettingsViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                FilledTonalButton(onClick = { openUsageAccess(context) }) {
+                FilledTonalButton(onClick = { openUsageAccessSettings(context) }) {
                     Text(stringResource(R.string.auto_pause_usage_button))
                 }
             }
@@ -91,23 +87,17 @@ internal fun AutoPauseGroup(s: AppSettings, vm: SettingsViewModel) {
 }
 
 @Composable
-private fun AutoPauseStatus(enabled: Boolean, ability: PauseAbility, detected: Int) {
+private fun AutoPauseStatus(s: AppSettings, ability: PauseAbility, detected: Int) {
+    val enabled = s.autoPausePayments
     Column {
         val status = when {
+            s.onlyInTrackedApps -> R.string.watcher_auto_pause_not_needed
             !enabled -> R.string.auto_pause_off
             ability.canWrite -> R.string.auto_pause_on
             else -> R.string.auto_pause_setup
         }
         Text(stringResource(status))
-        if (enabled && ability.pausedNow) Text(stringResource(R.string.auto_pause_paused_now))
+        if (enabled && !s.onlyInTrackedApps && ability.pausedNow) Text(stringResource(R.string.auto_pause_paused_now))
         if (detected >= 0) Text(pluralStringResource(R.plurals.auto_pause_detected, detected, detected))
-    }
-}
-
-private fun openUsageAccess(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-        Log.w(TAG, "No usage access settings screen", e)
     }
 }

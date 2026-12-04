@@ -79,10 +79,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reelcounter.app.R
-import com.reelcounter.app.ui.goals.GoalsCard
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.service.ServiceStatus
+import com.reelcounter.app.service.WatcherStatus
 import com.reelcounter.app.ui.components.AppBreakdownList
 import com.reelcounter.app.ui.components.Bar
 import com.reelcounter.app.ui.components.BarChart
@@ -96,6 +96,7 @@ import com.reelcounter.app.ui.formatDuration
 import com.reelcounter.app.ui.formatHour
 import com.reelcounter.app.ui.formatLongDate
 import com.reelcounter.app.ui.formatTime
+import com.reelcounter.app.ui.goals.GoalsCard
 import com.reelcounter.app.ui.uiColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -114,6 +115,9 @@ fun TodayScreen(onOpenDay: (String) -> Unit) {
         enabled = ServiceStatus.isEnabled(context)
     }
     val serviceOn = enabled || running
+    // "Only on in Instagram & YouTube": the service is off by design outside those apps, so no nag.
+    val watcher by WatcherStatus.state.collectAsStateWithLifecycle()
+    val watcherReady = watcher.running && !watcher.needsSetup
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -127,7 +131,9 @@ fun TodayScreen(onOpenDay: (String) -> Unit) {
             )
         }
 
-        if (!serviceOn) {
+        if (!serviceOn && watcherReady) {
+            item(key = "watcher_ready") { WatcherReadyCard() }
+        } else if (!serviceOn) {
             item(key = "setup") { SetupCard() }
         }
 
@@ -297,7 +303,7 @@ private fun LiveChip(app: TrackedApp, modifier: Modifier = Modifier) {
                     .size(10.dp)
                     .graphicsLayer { alpha = pulse }
                     .clip(CircleShape)
-                    .background(color)
+                    .background(color),
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -468,6 +474,22 @@ private fun ComparisonLine(label: String, current: Int, reference: Float) {
 }
 
 // ---------------------------------------------------------------- Setup
+
+/** Shown instead of [SetupCard] while the watcher keeps the service off outside Instagram / YouTube. */
+@Composable
+private fun WatcherReadyCard() {
+    SurfaceCard {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.watcher_ready),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
 
 @Composable
 private fun SetupCard() {

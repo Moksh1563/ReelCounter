@@ -9,10 +9,6 @@ import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.pm.PackageInfoCompat
 import com.reelcounter.app.data.TrackedApp
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -21,12 +17,18 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Opt-in debug log that lets a user check detection on their own phone and send the result.
  *
  * Privacy: only structure (view ids, class names, bounds, flags) and counting decisions are
  * recorded. Callers must never pass screen text, content descriptions or fingerprint hashes.
+ * App names are recorded only for Instagram, YouTube and payment apps; any other app appears as
+ * "other".
  *
  * Thread safety: [log], [updateStatus] and [clear] may be called from any thread. The in-memory
  * ring is updated atomically through [MutableStateFlow.update]; file I/O runs on one background
@@ -58,6 +60,7 @@ object DiagnosticsLog {
     const val SESSION = "SESSION"
     const val TREE = "TREE"
     const val SERVICE = "SERVICE"
+    const val WATCHER = "WATCHER"
     const val ERROR = "ERROR"
 
     /** One recorded event. [time] is epoch ms. */
@@ -123,8 +126,7 @@ object DiagnosticsLog {
      * True at most once per [TREE_DUMP_INTERVAL_MS] per app, and only while [enabled].
      * Use it to rate-limit [describeTree] calls.
      */
-    fun shouldDumpTree(app: TrackedApp, now: Long): Boolean =
-        enabled && throttle.tryAcquire(app.name, now)
+    fun shouldDumpTree(app: TrackedApp, now: Long): Boolean = enabled && throttle.tryAcquire(app.name, now)
 
     /**
      * Dumps the structure of [root]'s subtree, depth first, at most [maxNodes] nodes: one line per
@@ -159,7 +161,7 @@ object DiagnosticsLog {
                         visible = node.isVisibleToUser,
                         selected = node.isSelected,
                         childCount = childCount,
-                    )
+                    ),
                 ).append('\n')
                 val children = ArrayList<AccessibilityNodeInfo>(childCount)
                 for (i in 0 until childCount) {

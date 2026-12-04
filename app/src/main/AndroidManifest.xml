@@ -4,6 +4,12 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- "Only on in Instagram & YouTube": a small foreground service keeps the accessibility
+         service switched off except while one of those apps is in front, and starts after a reboot. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Automatic pause for payment (UPI) apps: Reel Counter switches its own accessibility
          service off while one is open and back on after. Only adb can grant these
          (install.ps1 does); without them the app works as before. -->
@@ -57,6 +63,25 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Keeps the accessibility service off except while Instagram or YouTube is open. -->
+        <service
+            android:name=".service.AppWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps Reel Counter's accessibility service switched off except while Instagram or YouTube is open" />
+        </service>
+
+        <!-- Exported only so the system's boot broadcast reaches it (that action is system-only). -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Quick Settings tile: pause tracking for UPI / banking apps, tap again to resume. -->
         <service

@@ -14,6 +14,7 @@ import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
 import com.reelcounter.app.notify.SummaryScheduler
 import com.reelcounter.app.notify.WeeklyScheduler
+import com.reelcounter.app.service.AppWatcher
 import com.reelcounter.app.widget.ReelWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +93,14 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
 
     fun setAutoPausePayments(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setAutoPausePayments(enabled) }
+    }
+
+    /** "Only on in Instagram & YouTube": starts or stops the watcher to match. */
+    fun setOnlyInTrackedApps(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.settings.setOnlyInTrackedApps(enabled)
+            AppWatcher.sync(app)
+        }
     }
 
     fun setWeeklyReport(enabled: Boolean) {

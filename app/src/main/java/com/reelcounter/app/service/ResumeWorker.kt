@@ -1,9 +1,6 @@
 package com.reelcounter.app.service
 
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -13,12 +10,17 @@ import androidx.work.WorkerParameters
  * While Reel Counter is switched off for a payment app: checks every
  * [PaymentPauser.RESUME_POLL_MS] which app is in front and switches tracking back on once the
  * payment app is left (see [PaymentPausePolicy.resumeDecision]). Only package names are read.
+ * While [AppWatcher] is active the watcher owns the service's state, so this just ends the pause.
  */
 class ResumeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         if (!PaymentPauser.isPaused(ctx)) return Result.success()
+        if (AppWatcher.isActive(ctx)) {
+            PaymentPauser.forget(ctx)
+            return Result.success()
+        }
         val now = System.currentTimeMillis()
         val pausedAt = PaymentPauser.pausedAt(ctx)
         // Turned back on some other way (the user, the tile): just end the pause.
@@ -44,27 +46,8 @@ class ResumeWorker(context: Context, params: WorkerParameters) : CoroutineWorker
      * found even if nothing happened since, so "still in the payment app" is not "unknown".
      */
     private fun frontPackage(ctx: Context, since: Long, now: Long): String? {
-        if (!PaymentPauser.hasUsageAccess(ctx)) return null
-        val usm = ctx.getSystemService(UsageStatsManager::class.java) ?: return null
-        val events = try {
-            usm.queryEvents(since.coerceAtMost(now - LOOKBACK_MS), now)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "No usage access", e)
-            return null
-        } ?: return null
-        val resumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            UsageEvents.Event.ACTIVITY_RESUMED
-        } else {
-            @Suppress("DEPRECATION")
-            UsageEvents.Event.MOVE_TO_FOREGROUND
-        }
-        var latest: String? = null
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            if (event.eventType == resumed) latest = event.packageName
-        }
-        return latest
+        val events = FrontApp.resumedEvents(ctx, since.coerceAtMost(now - LOOKBACK_MS), now) ?: return null
+        return WatcherPolicy.latestForeground(events, previous = null)
     }
 
     private companion object {

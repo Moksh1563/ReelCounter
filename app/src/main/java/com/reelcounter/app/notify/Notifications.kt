@@ -24,6 +24,7 @@ object Notifications {
     const val CHANNEL_LIMITS = "limits"
     const val CHANNEL_SUMMARY = "summary"
     const val CHANNEL_MILESTONES = "milestones"
+    const val CHANNEL_WATCHER = "watcher"
 
     private const val ID_LIMIT = 1001
     private const val ID_MILESTONE = 1002
@@ -47,7 +48,15 @@ object Notifications {
             context.getString(R.string.notify_channel_milestones),
             NotificationManager.IMPORTANCE_LOW,
         ).apply { description = context.getString(R.string.notify_channel_milestones_desc) }
-        nm.createNotificationChannels(listOf(limits, summary, milestones))
+        val watcher = NotificationChannel(
+            CHANNEL_WATCHER,
+            context.getString(R.string.watcher_channel),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = context.getString(R.string.watcher_channel_desc)
+            setShowBadge(false)
+        }
+        nm.createNotificationChannels(listOf(limits, summary, milestones, watcher))
     }
 
     /**
@@ -198,7 +207,7 @@ object Notifications {
         }
     }
 
-    private fun openAppIntent(context: Context): PendingIntent {
+    fun openAppIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP

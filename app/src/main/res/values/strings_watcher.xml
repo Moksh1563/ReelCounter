@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- "Only on in Instagram & YouTube": the accessibility service is off everywhere else. -->
+    <string name="watcher_channel">Only on in Instagram &amp; YouTube</string>
+    <string name="watcher_channel_desc">Small permanent notification while Reel Counter keeps itself switched off outside Instagram and YouTube.</string>
+    <string name="watcher_notify_title">Reel Counter is ready</string>
+    <string name="watcher_notify_text">Counting in Instagram &amp; YouTube only</string>
+    <string name="watcher_notify_setup">One-time setup needed</string>
+
+    <string name="watcher_title">Only on in Instagram &amp; YouTube</string>
+    <string name="watcher_desc">Google Pay and some bank apps block payments while an unverified accessibility app is on. With this on, Reel Counter\'s accessibility is switched off except while Instagram or YouTube is open. Shows a small permanent notification.</string>
+    <string name="watcher_running">Running: switched off now, turns on in Instagram and YouTube.</string>
+    <string name="watcher_starting">Starting…</string>
+    <string name="watcher_off">Off: Reel Counter\'s accessibility stays on in every app.</string>
+    <string name="watcher_needs_setup" tools:ignore="Typos">Needs one-time setup: connect the phone to the PC and run install.ps1 over USB.</string>
+    <string name="watcher_needs_usage">Usage access is missing, so Reel Counter can\'t tell which app is open.</string>
+    <string name="watcher_usage_button">Allow</string>
+    <string name="watcher_auto_pause_not_needed">Not needed while \"Only on in Instagram &amp; YouTube\" is on.</string>
+    <string name="watcher_restart_tip">If Google Pay already showed \"Payments blocked for safety\", restart your phone once now. Google Pay asks for this itself; after the restart it will not see Reel Counter switched on.</string>
+    <string name="watcher_restart_ok">Got it</string>
+
+    <!-- Today screen and Settings when the accessibility service is off by design. -->
+    <string name="watcher_ready">Ready: turns on automatically in Instagram and YouTube</string>
+</resources>
