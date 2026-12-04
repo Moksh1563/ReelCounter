@@ -18,7 +18,4 @@
     <string name="watcher_auto_pause_not_needed">Not needed while \"Only on in Instagram &amp; YouTube\" is on.</string>
     <string name="watcher_restart_tip">If Google Pay already showed \"Payments blocked for safety\", restart your phone once now. Google Pay asks for this itself; after the restart it will not see Reel Counter switched on.</string>
     <string name="watcher_restart_ok">Got it</string>
-
-    <!-- Today screen and Settings when the accessibility service is off by design. -->
-    <string name="watcher_ready">Ready: turns on automatically in Instagram and YouTube</string>
 </resources>

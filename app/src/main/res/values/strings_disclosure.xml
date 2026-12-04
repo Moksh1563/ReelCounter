@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Prominent disclosure shown before the app sends the user to Accessibility settings
+         (Google Play User Data and Accessibility API policies). Must stay accurate: update it
+         whenever the accessibility service starts reading anything new. -->
+    <string name="disclosure_title">Before you turn on Reel Counter</string>
+    <string name="disclosure_intro">Reel Counter uses Android\'s Accessibility service to count the short videos you watch. Please read what it does with it.</string>
+
+    <string name="disclosure_access_heading">What it accesses</string>
+    <string name="disclosure_access_screens">Which screen is open in Instagram and YouTube, and the IDs of the on-screen elements there, to tell when you are in Reels or Shorts and when you scroll to the next video.</string>
+    <string name="disclosure_access_text">The visible text shown with each video (such as the creator name, caption and audio label). It is turned at once into a one-way scrambled code (a hash) so the same video is counted only once a day. The text itself is never saved, and the codes are deleted the next day.</string>
+    <string name="disclosure_access_packages">The name of the app in front, to know when Instagram or YouTube is open.</string>
+    <string name="disclosure_access_overlay">It draws a small floating counter (and, if you set a limit, a \"time\'s up\" screen) over Instagram and YouTube.</string>
+    <string name="disclosure_other_apps">It does not read the screen of any other app, your messages, passwords or anything you type.</string>
+
+    <string name="disclosure_why_heading">Why</string>
+    <string name="disclosure_why_body">Only to count your Reels and Shorts, avoid counting the same video twice, and show your daily count and limits.</string>
+
+    <string name="disclosure_sharing_heading">Your data stays on this phone</string>
+    <string name="disclosure_sharing_body">Reel Counter has no internet access. Nothing it reads is sent anywhere or shared with anyone; your counts are stored only on this device until you clear them or uninstall the app.</string>
+
+    <string name="disclosure_not_a11y_tool">Reel Counter is not an accessibility tool for people with disabilities. It uses this permission only for the counting described above.</string>
+    <string name="disclosure_how">If you agree, Accessibility settings open next: tap Reel Counter and turn it on. You can turn it off there at any time.</string>
+
+    <string name="disclosure_agree">Agree</string>
+    <string name="disclosure_decline">No thanks</string>
+</resources>

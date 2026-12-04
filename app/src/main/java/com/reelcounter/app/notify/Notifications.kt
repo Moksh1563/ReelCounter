@@ -24,6 +24,8 @@ object Notifications {
     const val CHANNEL_LIMITS = "limits"
     const val CHANNEL_SUMMARY = "summary"
     const val CHANNEL_MILESTONES = "milestones"
+
+    /** Sideload build only: the "Only on in Instagram & YouTube" watcher (created by DistFeatures). */
     const val CHANNEL_WATCHER = "watcher"
 
     private const val ID_LIMIT = 1001
@@ -48,15 +50,7 @@ object Notifications {
             context.getString(R.string.notify_channel_milestones),
             NotificationManager.IMPORTANCE_LOW,
         ).apply { description = context.getString(R.string.notify_channel_milestones_desc) }
-        val watcher = NotificationChannel(
-            CHANNEL_WATCHER,
-            context.getString(R.string.watcher_channel),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = context.getString(R.string.watcher_channel_desc)
-            setShowBadge(false)
-        }
-        nm.createNotificationChannels(listOf(limits, summary, milestones, watcher))
+        nm.createNotificationChannels(listOf(limits, summary, milestones))
     }
 
     /**

@@ -52,14 +52,19 @@ These apps change their internal view ids from time to time. If one app stops co
 
 ## Build
 
-Requires JDK 17 and the Android SDK (platform 35). With `local.properties` pointing at the SDK:
+Requires JDK 17 and the Android SDK (platform 36). With `local.properties` pointing at the SDK:
 
 ```
-./gradlew assembleDebug
+./gradlew assembleSideloadDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. `.github/workflows/build.yml` runs the unit tests and lint and builds it on GitHub Actions too.
+The APK is written to `app/build/outputs/apk/sideload/debug/app-sideload-debug.apk`. `.github/workflows/build.yml` runs the unit tests and lint and builds both flavors on GitHub Actions too.
 
-Checks: `./gradlew testDebugUnitTest lintDebug detekt ktlintCheck` (existing detekt/ktlint findings are recorded in `app/detekt-baseline.xml` and `app/ktlint-baseline.xml`, so only new issues fail).
+There are two build flavors with the same application id:
 
-**Release builds** (`./gradlew assembleRelease`) are signed with the key in `keystore/release.jks`, configured by `keystore.properties`. Both are git-ignored. **Back them up somewhere safe**: without that key, future versions can't be installed as updates over the current one. On a machine without them, release builds fall back to the debug key.
+- **sideload** (default; what `install.ps1` builds and installs): everything, including the adb-only extras (automatic pause in payment apps, "Only on in Instagram & YouTube", start after reboot). Sources and manifest entries for those live in `app/src/sideload/`.
+- **play** (Google Play): the same app without the adb-only permissions (`WRITE_SECURE_SETTINGS`, `PACKAGE_USAGE_STATS`), the watcher foreground service, the boot receiver and the payment-app (UPI) query. Pause it for payment apps with the Quick Settings tile. `app/src/play/` holds the no-op versions.
+
+Checks: `./gradlew testSideloadDebugUnitTest testPlayDebugUnitTest lintSideloadDebug lintPlayDebug detekt ktlintCheck` (existing detekt/ktlint findings are recorded in `app/detekt-baseline.xml` and `app/ktlint-baseline.xml`, so only new issues fail).
+
+**Release builds** (`./gradlew assembleSideloadRelease` writes `app/build/outputs/apk/sideload/release/app-sideload-release.apk`; `./gradlew bundlePlayRelease` writes the Play bundle `app/build/outputs/bundle/playRelease/app-play-release.aab`) are signed with the key in `keystore/release.jks`, configured by `keystore.properties`. Both are git-ignored. **Back them up somewhere safe**: without that key, future versions can't be installed as updates over the current one, and for Google Play it is the upload key. On a machine without them, release builds fall back to the debug key.

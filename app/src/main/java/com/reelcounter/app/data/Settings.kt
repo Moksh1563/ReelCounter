@@ -56,6 +56,8 @@ data class AppSettings(
     val autoPausePayments: Boolean = true,
     /** Keep the accessibility service off except while Instagram or YouTube is in front. */
     val onlyInTrackedApps: Boolean = true,
+    /** The user agreed to the accessibility disclosure; Accessibility settings open only after that. */
+    val accessibilityConsent: Boolean = false,
 ) {
     /** Limit for [app]: its own limit if set, else 0 (none). The overall [dailyLimit] is separate. */
     fun limitFor(app: TrackedApp): Int = appLimits[app.name] ?: 0
@@ -90,6 +92,7 @@ class SettingsRepository(private val context: Context) {
         val DIAGNOSTICS = booleanPreferencesKey("diagnostics")
         val AUTO_PAUSE_PAYMENTS = booleanPreferencesKey("auto_pause_payments")
         val ONLY_IN_TRACKED_APPS = booleanPreferencesKey("only_in_tracked_apps")
+        val ACCESSIBILITY_CONSENT = booleanPreferencesKey("accessibility_consent")
 
         fun appLimit(app: TrackedApp) = intPreferencesKey("app_limit_${app.name}")
     }
@@ -118,6 +121,7 @@ class SettingsRepository(private val context: Context) {
                 diagnostics = p[K.DIAGNOSTICS] ?: d.diagnostics,
                 autoPausePayments = p[K.AUTO_PAUSE_PAYMENTS] ?: d.autoPausePayments,
                 onlyInTrackedApps = p[K.ONLY_IN_TRACKED_APPS] ?: d.onlyInTrackedApps,
+                accessibilityConsent = p[K.ACCESSIBILITY_CONSENT] ?: d.accessibilityConsent,
             )
         }
 
@@ -152,6 +156,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setOnlyInTrackedApps(v: Boolean) {
         context.dataStore.edit { it[K.ONLY_IN_TRACKED_APPS] = v }
+    }
+
+    suspend fun setAccessibilityConsent(v: Boolean) {
+        context.dataStore.edit { it[K.ACCESSIBILITY_CONSENT] = v }
     }
 
     suspend fun setOverlayMode(v: Int) {

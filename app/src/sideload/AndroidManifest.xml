@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sideload build only (install.ps1); merged into src/main/AndroidManifest.xml. The Google Play
+     build has none of this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- "Only on in Instagram & YouTube": a small foreground service keeps the accessibility
+         service switched off except while one of those apps is in front, and starts after a reboot. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Automatic pause for payment (UPI) apps: Reel Counter switches its own accessibility
+         service off while one is open and back on after. Only adb can grant these
+         (install.ps1 does); without them the app works as before. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <!-- Payment (UPI) apps: package names only, for the automatic pause. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Keeps the accessibility service off except while Instagram or YouTube is open. -->
+        <service
+            android:name=".service.AppWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps Reel Counter's accessibility service switched off except while Instagram or YouTube is open" />
+        </service>
+
+        <!-- Exported only so the system's boot broadcast reaches it (that action is system-only). -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -11,14 +11,25 @@ import android.service.quicksettings.TileService
 import android.util.Log
 import android.widget.Toast
 import com.reelcounter.app.R
+import com.reelcounter.app.data.ReelRepository
+import com.reelcounter.app.dist.DistFeatures
+import com.reelcounter.app.ui.MainActivity
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Quick Settings tile to pause Reel Counter in one tap, for UPI / banking apps that refuse to run
  * while any accessibility service is on. On: tapping turns the service off. Off: tapping opens
- * Accessibility settings, where the user turns it back on. When it was switched off automatically
- * for a payment app and Reel Counter holds WRITE_SECURE_SETTINGS, tapping turns it back on directly.
+ * Accessibility settings (after the disclosure, if not yet agreed), where the user turns it back on.
+ * Sideload build: when it was switched off automatically for a payment app and Reel Counter holds
+ * WRITE_SECURE_SETTINGS, tapping turns it back on directly.
  */
 class PauseTileService : TileService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Switched on in Accessibility settings AND actually running (not just ticked, e.g. after a kill). */
     private fun isLive(): Boolean = ServiceStatus.isEnabled(this) && ServiceStatus.running.value
@@ -33,10 +44,36 @@ class PauseTileService : TileService() {
         if (isLive() && ServiceStatus.pauseTracking()) {
             render(on = false)
             Toast.makeText(this, R.string.pause_done, Toast.LENGTH_LONG).show()
-        } else if (PaymentPauser.isPaused(this) && PaymentPauser.canWriteSecureSettings(this) && PaymentPauser.resume(this)) {
+        } else if (DistFeatures.resumeFromTile(this)) {
             render(on = true)
         } else {
-            openAccessibilitySettings()
+            openAccessibilityOrDisclosure()
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /**
+     * Accessibility settings open only after the user agreed to the disclosure; until then the
+     * app opens and shows it first (a tile can't show it itself).
+     */
+    private fun openAccessibilityOrDisclosure() {
+        scope.launch {
+            val consented = try {
+                ReelRepository.get(applicationContext).settings.current().accessibilityConsent
+            } catch (e: IOException) {
+                Log.w(TAG, "Settings unreadable; asking again", e)
+                false
+            }
+            val intent = if (consented) {
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            } else {
+                MainActivity.disclosureIntent(this@PauseTileService)
+            }
+            startAndCollapse(intent)
         }
     }
 
@@ -50,8 +87,7 @@ class PauseTileService : TileService() {
         tile.updateTile()
     }
 
-    private fun openAccessibilitySettings() {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun startAndCollapse(intent: Intent) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val pending = PendingIntent.getActivity(
@@ -66,9 +102,9 @@ class PauseTileService : TileService() {
                 startLegacy(intent)
             }
         } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "No accessibility settings screen", e)
+            Log.w(TAG, "No screen to open", e)
         } catch (e: SecurityException) {
-            Log.w(TAG, "Not allowed to open accessibility settings", e)
+            Log.w(TAG, "Not allowed to open the screen", e)
         } catch (e: UnsupportedOperationException) {
             Log.w(TAG, "Tile can't start activities here", e)
         }

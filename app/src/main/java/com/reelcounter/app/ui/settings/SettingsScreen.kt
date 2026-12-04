@@ -85,9 +85,10 @@ import com.reelcounter.app.R
 import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.OverlayMode
 import com.reelcounter.app.data.TrackedApp
+import com.reelcounter.app.dist.DistFeatures
 import com.reelcounter.app.service.ServiceStatus
-import com.reelcounter.app.service.WatcherStatus
 import com.reelcounter.app.ui.components.ScreenHeader
+import com.reelcounter.app.ui.disclosure.rememberAccessibilityConsent
 import com.reelcounter.app.ui.formatHour
 import com.reelcounter.app.ui.uiColor
 import kotlin.math.roundToInt
@@ -107,7 +108,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
     val totalCount by vm.totalCount.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val running by ServiceStatus.running.collectAsStateWithLifecycle()
-    val watcher by WatcherStatus.state.collectAsStateWithLifecycle()
+    val watcherReady = DistFeatures.watcherReady()
 
     var serviceEnabled by remember { mutableStateOf(ServiceStatus.isEnabled(context)) }
     var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
@@ -142,7 +143,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
         item(key = "permissions") {
             SettingsGroup(stringResource(R.string.ui_settings_group_permissions)) {
                 // Off by design outside Instagram / YouTube while the watcher runs: not a problem.
-                AccessibilityRow(on = serviceEnabled || running, watcherReady = watcher.running && !watcher.needsSetup)
+                AccessibilityRow(on = serviceEnabled || running, watcherReady = watcherReady)
                 ListItem(
                     colors = transparentListItem(),
                     leadingContent = { RowIcon(Icons.Rounded.Notifications) },
@@ -187,7 +188,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
         } else {
             item(key = "limit") { LimitGroup(s, vm) }
             item(key = "apps") { AppsGroup(s, vm) }
-            item(key = "payments") { AutoPauseGroup(s, vm) }
+            item(key = "payments") { DistFeatures.PaymentSettingsGroup(s, vm) }
             item(key = "overlay") { OverlayGroup(s, vm) }
             item(key = "alerts") { AlertsGroup(s, vm) }
         }
@@ -293,7 +294,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit = {}) {
 /** Accessibility status: on, ready (switched off by the watcher outside Instagram / YouTube) or off. */
 @Composable
 private fun AccessibilityRow(on: Boolean, watcherReady: Boolean) {
-    val context = LocalContext.current
+    val consent = rememberAccessibilityConsent()
     val ready = !on && watcherReady
     val status = when {
         on -> R.string.ui_settings_accessibility_on
@@ -309,12 +310,12 @@ private fun AccessibilityRow(on: Boolean, watcherReady: Boolean) {
             if (on || ready) {
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             } else {
-                FilledTonalButton(onClick = { openAccessibility(context) }) {
+                FilledTonalButton(onClick = consent::request) {
                     Text(stringResource(R.string.ui_settings_enable))
                 }
             }
         },
-        modifier = Modifier.clickable { openAccessibility(context) },
+        modifier = Modifier.clickable(onClick = consent::request),
     )
 }
 
@@ -569,10 +570,6 @@ internal fun transparentListItem() = ListItemDefaults.colors(containerColor = Co
 private fun hasNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
     PackageManager.PERMISSION_GRANTED
-
-private fun openAccessibility(context: Context) {
-    startSafely(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-}
 
 private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

@@ -1,4 +1,5 @@
-# Builds the release APK and installs it on a phone connected over USB (USB debugging on).
+# Builds the sideload release APK (the build with the adb-only extras; the Google Play build is
+# bundlePlayRelease) and installs it on a phone connected over USB (USB debugging on).
 # Installing over USB is not blocked by Play Protect's sideloading protection.
 #
 #   .\install.ps1            build + install
@@ -19,7 +20,7 @@ $ErrorActionPreference = 'Stop'
 $tools = Join-Path $env:USERPROFILE 'android-build'
 $env:JAVA_HOME = Join-Path $tools 'jdk'
 $adb = Join-Path $tools 'sdk\platform-tools\adb.exe'
-$apk = Join-Path $PSScriptRoot 'app\build\outputs\apk\release\app-release.apk'
+$apk = Join-Path $PSScriptRoot 'app\build\outputs\apk\sideload\release\app-sideload-release.apk'
 
 $package = 'com.reelcounter.app'
 
@@ -75,7 +76,7 @@ if ($GrantOnly) {
 }
 
 if (-not $NoBuild) {
-    & (Join-Path $PSScriptRoot 'gradlew.bat') -p $PSScriptRoot assembleRelease --console=plain -q
+    & (Join-Path $PSScriptRoot 'gradlew.bat') -p $PSScriptRoot assembleSideloadRelease --console=plain -q
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 }
 if (-not (Test-Path $apk)) { throw "No APK at $apk; run without -NoBuild" }

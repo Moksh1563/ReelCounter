@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sideload build: the service also notices payment (UPI) apps by name (see strings_disclosure in main). -->
+    <string name="disclosure_other_apps">It does not read the screen of any other app, your messages, passwords or anything you type. It only notices when a payment (UPI) app such as Google Pay opens, by the app\'s name, so it can switch itself off while you pay.</string>
+</resources>

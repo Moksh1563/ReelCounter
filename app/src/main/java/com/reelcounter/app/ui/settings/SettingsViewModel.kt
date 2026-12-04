@@ -12,9 +12,9 @@ import com.reelcounter.app.R
 import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
+import com.reelcounter.app.dist.DistFeatures
 import com.reelcounter.app.notify.SummaryScheduler
 import com.reelcounter.app.notify.WeeklyScheduler
-import com.reelcounter.app.service.AppWatcher
 import com.reelcounter.app.widget.ReelWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,7 +99,7 @@ class SettingsViewModel(private val app: Application) : ViewModel() {
     fun setOnlyInTrackedApps(enabled: Boolean) {
         viewModelScope.launch {
             repo.settings.setOnlyInTrackedApps(enabled)
-            AppWatcher.sync(app)
+            DistFeatures.syncWatcher(app)
         }
     }
 

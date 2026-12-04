@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Setup card help: Android 13+ restricted settings only block apps installed outside an app store. -->
+    <string name="ui_setup_restricted_title">Switch greyed out or \"Restricted setting\"?</string>
+    <string name="ui_setup_restricted_body">Android 13+ blocks accessibility for apps installed outside the Play Store. Open App info, tap the ⋮ menu in the top corner, choose \"Allow restricted settings\", then try again.</string>
+    <string name="ui_setup_open_app_info">Open app info</string>
+</resources>

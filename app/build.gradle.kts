@@ -11,16 +11,32 @@ plugins {
 
 android {
     namespace = "com.reelcounter.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.reelcounter.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 9
-        versionName = "1.8"
+        targetSdk = 36
+        versionCode = 10
+        versionName = "1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // "sideload": the USB / APK build with the adb-only extras (install.ps1). "play": the Google Play
+    // build, without the adb-only permissions, the watcher service, the boot receiver and the
+    // payment-app (UPI) detection. Same application id, so they replace each other on a phone.
+    flavorDimensions += "dist"
+    productFlavors {
+        create("sideload") {
+            dimension = "dist"
+            isDefault = true
+            buildConfigField("Boolean", "PLAY_BUILD", "false")
+        }
+        create("play") {
+            dimension = "dist"
+            buildConfigField("Boolean", "PLAY_BUILD", "true")
+        }
     }
 
     // Room exported schemas (app/schemas) are packaged into androidTest so MigrationTestHelper can read them.
@@ -58,6 +74,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -101,6 +118,8 @@ detekt {
     allRules = false
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     baseline = file("detekt-baseline.xml")
+    // Flavor sources too (detekt's default is only main and test).
+    source.setFrom("src/main/java", "src/test/java", "src/sideload/java", "src/play/java")
     parallel = true
 }
 

@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -81,8 +80,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reelcounter.app.R
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
+import com.reelcounter.app.dist.DistFeatures
 import com.reelcounter.app.service.ServiceStatus
-import com.reelcounter.app.service.WatcherStatus
 import com.reelcounter.app.ui.components.AppBreakdownList
 import com.reelcounter.app.ui.components.Bar
 import com.reelcounter.app.ui.components.BarChart
@@ -92,6 +91,7 @@ import com.reelcounter.app.ui.components.ScreenHeader
 import com.reelcounter.app.ui.components.SectionHeader
 import com.reelcounter.app.ui.components.Segment
 import com.reelcounter.app.ui.components.StatCard
+import com.reelcounter.app.ui.disclosure.rememberAccessibilityConsent
 import com.reelcounter.app.ui.formatDuration
 import com.reelcounter.app.ui.formatHour
 import com.reelcounter.app.ui.formatLongDate
@@ -115,9 +115,8 @@ fun TodayScreen(onOpenDay: (String) -> Unit) {
         enabled = ServiceStatus.isEnabled(context)
     }
     val serviceOn = enabled || running
-    // "Only on in Instagram & YouTube": the service is off by design outside those apps, so no nag.
-    val watcher by WatcherStatus.state.collectAsStateWithLifecycle()
-    val watcherReady = watcher.running && !watcher.needsSetup
+    // Sideload "Only on in Instagram & YouTube": the service is off by design outside those apps, so no nag.
+    val watcherReady = DistFeatures.watcherReady()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -493,7 +492,7 @@ private fun WatcherReadyCard() {
 
 @Composable
 private fun SetupCard() {
-    val context = LocalContext.current
+    val consent = rememberAccessibilityConsent()
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -532,39 +531,15 @@ private fun SetupCard() {
                 color = onContainer.copy(alpha = 0.8f),
             )
             Button(
-                onClick = { openAccessibilitySettings(context) },
+                onClick = consent::request,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.ui_setup_open_settings))
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(
-                            text = stringResource(R.string.ui_setup_restricted_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.ui_setup_restricted_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(
-                            onClick = { openAppInfo(context) },
-                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                        ) {
-                            Text(stringResource(R.string.ui_setup_open_app_info))
-                        }
-                    }
-                }
-            }
+            // Sideload build only: Android 13+ "restricted settings" help (never applies to Play installs).
+            DistFeatures.RestrictedSettingsHelp()
         }
     }
 }
@@ -580,15 +555,6 @@ private fun SetupPoint(text: String, color: Color) {
         )
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
-    }
-}
-
-internal fun openAccessibilitySettings(context: Context) {
-    val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        openAppInfo(context)
     }
 }
 

@@ -16,11 +16,15 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
+import com.reelcounter.app.BuildConfig
 import com.reelcounter.app.data.AppSettings
 import com.reelcounter.app.data.Days
 import com.reelcounter.app.data.ReelRepository
 import com.reelcounter.app.data.TrackedApp
+import com.reelcounter.app.dist.DistFeatures
+import com.reelcounter.app.dist.PaymentAppHook
 import com.reelcounter.app.notify.Notifications
+import com.reelcounter.app.ui.MainActivity
 import com.reelcounter.app.widget.ReelWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +80,9 @@ class ReelTrackerService : AccessibilityService() {
     /** The "capture on connect" check ran for this connection (main thread only). */
     private var connectCaptureDone = false
 
+    /** Play build: the disclosure was already opened for this connection (main thread only). */
+    private var consentAsked = false
+
     /** Size of the last fully scanned window of a tracked app. */
     private var windowWidth = 0
     private var windowHeight = 0
@@ -117,12 +124,8 @@ class ReelTrackerService : AccessibilityService() {
     private var frontTracked = false
     private var frontCheckedAt = 0L
 
-    /** UPI / payment apps on this phone (package names only); see [onPaymentAppFront]. */
-    @Volatile
-    private var paymentApps: Set<String> = emptySet()
-
-    /** Reloads [paymentApps] when apps are installed or updated; main thread only. */
-    private var packageReceiver: BroadcastReceiver? = null
+    /** UPI / payment apps (sideload build only; null in the Play build); see [onPaymentAppFront]. */
+    private var paymentHook: PaymentAppHook? = null
 
     /** Screen off ends sessions; screen on / unlock / clock changes re-check the bubble and day. */
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -146,6 +149,7 @@ class ReelTrackerService : AccessibilityService() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         serviceScope = scope
         connectCaptureDone = false
+        consentAsked = false
         // Runs now if settings are already loaded (reconnect), else on their first emission below.
         handler.post { safely { captureCurrentScreen() } }
         if (overlay == null) {
@@ -168,6 +172,7 @@ class ReelTrackerService : AccessibilityService() {
                     settingsLoaded = true
                     DiagnosticsLog.enabled = it.diagnostics
                     handler.post {
+                        safely { askConsentIfNeeded() }
                         safely { captureCurrentScreen() }
                         safely { refreshOverlay() }
                         safely { refreshLimits() }
@@ -248,9 +253,7 @@ class ReelTrackerService : AccessibilityService() {
                 Log.w(TAG, "Screen-off receiver registration failed", e)
             }
         }
-        watchPackageChanges()
-        loadPaymentApps(scope)
-        PaymentPauser.onServiceRunning(this)
+        startPaymentHook(scope)
         ServiceStatus.setRunning(true)
         // disableSelf() switches the service off in Accessibility settings (API 24+).
         ServiceStatus.setPauser { handler.post { safely { disableSelf() } } }
@@ -297,8 +300,8 @@ class ReelTrackerService : AccessibilityService() {
             }
             receiverRegistered = false
         }
-        packageReceiver?.let { PaymentApps.stopWatchingInstalls(this, it) }
-        packageReceiver = null
+        paymentHook?.stop()
+        paymentHook = null
         serviceScope?.cancel()
         serviceScope = null
         ServiceStatus.setRunning(false)
@@ -307,27 +310,11 @@ class ReelTrackerService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** A payment app installed or updated while the service runs is picked up without a restart. */
-    private fun watchPackageChanges() {
-        if (packageReceiver != null) return
-        packageReceiver = PaymentApps.watchInstalls(this) { serviceScope?.let { loadPaymentApps(it) } }
-    }
-
-    /** Finds the payment apps (package names only) and lets their window changes reach [handleEvent]. */
-    private fun loadPaymentApps(scope: CoroutineScope) {
-        scope.launch {
-            try {
-                val found = PaymentApps.find(applicationContext)
-                handler.post {
-                    paymentApps = found
-                    safely { PaymentApps.listenTo(this@ReelTrackerService, found) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Listing payment apps failed", e)
-            }
-        }
+    /** Sideload build: payment (UPI) apps; the Play build has no hook. */
+    private fun startPaymentHook(scope: CoroutineScope) {
+        val hook = paymentHook ?: DistFeatures.paymentHook(this) ?: return
+        paymentHook = hook
+        hook.start(scope)
     }
 
     private fun markStopped() {
@@ -339,10 +326,30 @@ class ReelTrackerService : AccessibilityService() {
 
     // ------------------------------------------------------------------ events
 
+    /** Play build: nothing is read, saved or drawn until the user agreed to the in-app disclosure. */
+    private fun consented(): Boolean = ConsentGate.mayRun(BuildConfig.PLAY_BUILD, settings.accessibilityConsent)
+
+    /** Settings are known and (Play build) the user agreed: events may be read. */
+    private fun ready(): Boolean = settingsLoaded && consented()
+
+    /**
+     * Play build, switched on from Settings > Accessibility without the in-app agreement: open the
+     * disclosure once per connection. Agreeing flips the setting and the collector resumes work.
+     */
+    private fun askConsentIfNeeded() {
+        if (consentAsked || !ConsentGate.shouldAsk(BuildConfig.PLAY_BUILD, settings.accessibilityConsent)) return
+        consentAsked = true
+        try {
+            startActivity(MainActivity.disclosureIntent(this))
+        } catch (e: Exception) {
+            Log.w(TAG, "Opening the disclosure failed", e)
+        }
+    }
+
     private fun handleEvent(event: AccessibilityEvent) {
-        if (!settingsLoaded) return
+        if (!ready()) return
         val pkg = event.packageName?.toString() ?: return
-        if (PaymentPausePolicy.isPaymentApp(pkg, paymentApps)) {
+        if (paymentHook?.isPaymentApp(pkg) == true) {
             // Package name only: a payment app's window content is never read.
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) onPaymentAppFront(pkg)
             return
@@ -383,7 +390,7 @@ class ReelTrackerService : AccessibilityService() {
      * reel at once. Payment and other apps: the package name only, nothing else is read.
      */
     private fun captureCurrentScreen() {
-        if (connectCaptureDone || !settingsLoaded) return
+        if (connectCaptureDone || !ready()) return
         connectCaptureDone = true
         if (engine.sessionOpen || !inUse()) return
         val pkg = activePackage()
@@ -398,7 +405,7 @@ class ReelTrackerService : AccessibilityService() {
 
     /**
      * A payment (UPI) app came to the front: take every window down, end the session, and (if
-     * allowed) switch the whole service off until the user leaves it (see [PaymentPauser]).
+     * allowed) switch the whole service off until the user leaves it (see [PaymentAppHook]).
      */
     private fun onPaymentAppFront(pkg: String) {
         frontTracked = false
@@ -408,22 +415,7 @@ class ReelTrackerService : AccessibilityService() {
         overlay?.hide()
         limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
         handler.removeCallbacks(frontCheckRunnable)
-        if (AppWatcher.isActive(this)) {
-            // "Only on in Instagram & YouTube": off at once, without waiting for the watcher's next check.
-            DiagnosticsLog.log(DiagnosticsLog.WATCHER, "payment app in front: DISABLE $pkg")
-            disableSelf()
-            return
-        }
-        val pause = PaymentPausePolicy.shouldPause(
-            pkg,
-            paymentApps,
-            autoPause = settings.autoPausePayments,
-            canWriteSecure = PaymentPauser.canWriteSecureSettings(this),
-        )
-        DiagnosticsLog.log(DiagnosticsLog.SERVICE, "payment app in front: $pkg pause=$pause")
-        if (pause && !PaymentPauser.pause(this, pkg)) {
-            DiagnosticsLog.log(DiagnosticsLog.SERVICE, "auto-pause failed (permission missing)")
-        }
+        if (paymentHook?.onPaymentAppFront(pkg, settings.autoPausePayments) == true) disableSelf()
     }
 
     private fun evaluateFeed(app: TrackedApp, windowId: Int, now: Long, force: Boolean) {
@@ -559,6 +551,11 @@ class ReelTrackerService : AccessibilityService() {
     private fun refreshLimits() {
         val guard = limitGuard ?: return
         if (!settingsLoaded) return
+        if (!consented()) {
+            guard.update(null, limitState, settings, System.currentTimeMillis())
+            scheduleFrontPoll()
+            return
+        }
         val now = System.currentTimeMillis()
         val feed = if (inUse()) engine.currentFeed else null
         // Read the front app only when a cover is up or about to appear (a limit is reached).
@@ -620,6 +617,11 @@ class ReelTrackerService : AccessibilityService() {
     /** Shows or hides the bubble from the overlay setting and whether a feed is on screen. */
     private fun refreshOverlay() {
         val ov = overlay ?: return
+        if (!consented()) {
+            ov.hide()
+            scheduleFrontPoll()
+            return
+        }
         val s = settings
         val count = todayCount
         // Never on the lock screen or with the screen off; never before the real count is known;
