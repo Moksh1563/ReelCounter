@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -34,7 +35,9 @@ import kotlinx.coroutines.launch
  * "Only on in Instagram & YouTube": keeps Reel Counter's accessibility service switched off except
  * while Instagram or YouTube is the app in front, so payment apps never see it on. A foreground
  * service (not accessibility): while the screen is on it reads which app is in front from usage
- * events (package names only) every [POLL_MS] and switches the service with [AccessibilityToggle].
+ * events (package names only) and switches the service with [AccessibilityToggle]. Checks are fast
+ * for a few seconds after the front app changes or the screen wakes, at the v1.7 rate while the
+ * service is on, and slower otherwise (see [WatcherPolicy.nextPollDelay]).
  * Screen off or locked, front app unknown, or any error: off. All work runs on one thread.
  */
 class AppWatchService : Service() {
@@ -50,6 +53,14 @@ class AppWatchService : Service() {
     /** Activities resumed now ("package/class" to package); empty means unknown, so off. */
     private var resumed: Map<String, String> = emptyMap()
     private var lastQueryTime = 0L
+
+    /** Front packages at the last read, and when they last changed / the screen last woke (elapsed realtime; -1: never). */
+    private var frontPackages: Set<String> = emptySet()
+    private var lastFrontChangeAt = NEVER
+    private var wokeAt = NEVER
+
+    /** What the last check asked for; decides the poll rate. */
+    private var lastDesired = AccessState.OFF
 
     /** Written on [thread] and by [onDestroy] on the main thread. */
     @Volatile private var polling = false
@@ -146,7 +157,13 @@ class AppWatchService : Service() {
     // ------------------------------------------------------------------ polling (on [thread])
 
     private fun startPolling() {
-        if (polling) return
+        // Start, screen on or unlock: poll fast for a while (also when already polling).
+        wokeAt = SystemClock.elapsedRealtime()
+        if (polling) {
+            handler.removeCallbacks(tick)
+            handler.post(tick)
+            return
+        }
         polling = true
         handler.removeCallbacks(tick)
         handler.post(tick)
@@ -156,7 +173,9 @@ class AppWatchService : Service() {
         polling = false
         handler.removeCallbacks(tick)
         resumed = emptyMap()
+        frontPackages = emptySet()
         lastQueryTime = 0L
+        lastDesired = AccessState.OFF
         applyState(AccessState.OFF)
     }
 
@@ -177,7 +196,8 @@ class AppWatchService : Service() {
         }
         readFront()
         applyFront()
-        handler.postDelayed(tick, POLL_MS)
+        val serviceOn = lastDesired == AccessState.ON
+        handler.postDelayed(tick, WatcherPolicy.nextPollDelay(SystemClock.elapsedRealtime(), lastFrontChangeAt, wokeAt, serviceOn))
     }
 
     /**
@@ -195,10 +215,17 @@ class AppWatchService : Service() {
             resumed = WatcherPolicy.resumedSet(events, resumed)
             lastQueryTime = now
         }
+        val pkgs = resumed.values.toSet()
+        if (pkgs != frontPackages) {
+            frontPackages = pkgs
+            lastFrontChangeAt = SystemClock.elapsedRealtime()
+        }
     }
 
     private fun applyFront() {
-        applyState(WatcherPolicy.desired(resumed, trackedPackages, isScreenOn(), unlocked = !isLocked()))
+        val desired = WatcherPolicy.desired(resumed, trackedPackages, isScreenOn(), unlocked = !isLocked())
+        lastDesired = desired
+        applyState(desired)
     }
 
     /**
@@ -292,8 +319,7 @@ class AppWatchService : Service() {
         const val TAG = "AppWatchService"
         const val NOTIFICATION_ID = 1101
 
-        /** How often the front app is checked while the screen is on. */
-        const val POLL_MS = 750L
+        const val NEVER = -1L
 
         /** First read after a start or screen-on looks this far back for the last app opened. */
         const val INITIAL_LOOKBACK_MS = 10 * 60_000L

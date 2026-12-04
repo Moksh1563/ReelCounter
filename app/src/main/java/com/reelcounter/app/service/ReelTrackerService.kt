@@ -73,6 +73,9 @@ class ReelTrackerService : AccessibilityService() {
     @Volatile
     private var settingsLoaded = false
 
+    /** The "capture on connect" check ran for this connection (main thread only). */
+    private var connectCaptureDone = false
+
     /** Size of the last fully scanned window of a tracked app. */
     private var windowWidth = 0
     private var windowHeight = 0
@@ -142,6 +145,9 @@ class ReelTrackerService : AccessibilityService() {
         serviceScope?.cancel()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         serviceScope = scope
+        connectCaptureDone = false
+        // Runs now if settings are already loaded (reconnect), else on their first emission below.
+        handler.post { safely { captureCurrentScreen() } }
         if (overlay == null) {
             val repository = repo
             overlay = OverlayController(this) { x, y ->
@@ -162,6 +168,7 @@ class ReelTrackerService : AccessibilityService() {
                     settingsLoaded = true
                     DiagnosticsLog.enabled = it.diagnostics
                     handler.post {
+                        safely { captureCurrentScreen() }
                         safely { refreshOverlay() }
                         safely { refreshLimits() }
                     }
@@ -171,7 +178,10 @@ class ReelTrackerService : AccessibilityService() {
             } catch (e: Exception) {
                 Log.w(TAG, "Settings collection failed; keeping defaults", e)
                 settingsLoaded = true // keep defaults rather than leaving the service dead
-                handler.post { safely { refreshOverlay() } }
+                handler.post {
+                    safely { captureCurrentScreen() }
+                    safely { refreshOverlay() }
+                }
             }
         }
         // Today's total across every app for the bubble. The day key is re-derived at least every
@@ -366,6 +376,27 @@ class ReelTrackerService : AccessibilityService() {
     }
 
     /**
+     * Once per connection, as soon as settings are known: a feed that is already on screen when
+     * the service switches on (e.g. by the "Only on in Instagram & YouTube" watcher) sends no
+     * window-state event, so read the active window's package and, for an enabled tracked app,
+     * scan it like a window-state change. A feed found starts the session and counts its entry
+     * reel at once. Payment and other apps: the package name only, nothing else is read.
+     */
+    private fun captureCurrentScreen() {
+        if (connectCaptureDone || !settingsLoaded) return
+        connectCaptureDone = true
+        if (engine.sessionOpen || !inUse()) return
+        val pkg = activePackage()
+        val app = TrackedApp.fromPackage(pkg)
+        if (app == null || app.name !in settings.enabledApps) {
+            DiagnosticsLog.log(DiagnosticsLog.SERVICE, "capture on connect: other app")
+            return
+        }
+        DiagnosticsLog.log(DiagnosticsLog.SERVICE, "capture on connect: ${app.name}")
+        evaluateFeed(app, UNKNOWN_WINDOW_ID, System.currentTimeMillis(), force = true)
+    }
+
+    /**
      * A payment (UPI) app came to the front: take every window down, end the session, and (if
      * allowed) switch the whole service off until the user leaves it (see [PaymentPauser]).
      */
@@ -485,17 +516,7 @@ class ReelTrackerService : AccessibilityService() {
         watchdogScheduled = false
         if (!engine.sessionOpen) return
         val now = System.currentTimeMillis()
-        val root = try {
-            rootInActiveWindow
-        } catch (e: Exception) {
-            null
-        }
-        val pkg = try {
-            root?.packageName?.toString()
-        } catch (e: Exception) {
-            null
-        }
-        root?.recycleCompat()
+        val pkg = activePackage()
         val front = TrackedApp.fromPackage(pkg)
         if (pkg == null) {
             dispatch(engine.tick(now)) // unknown: the idle timeout decides
@@ -505,7 +526,7 @@ class ReelTrackerService : AccessibilityService() {
         } else {
             if (front != engine.openSessionApp) dispatch(engine.onPassiveEnd(engine.lastFeedEventTime))
             // A looping reel can emit no events for minutes; a fresh scan keeps the session alive.
-            evaluateFeed(front, WATCHDOG_WINDOW_ID, now, force = true)
+            evaluateFeed(front, UNKNOWN_WINDOW_ID, now, force = true)
             dispatch(engine.tick(now))
         }
         scheduleTimers()
@@ -564,14 +585,7 @@ class ReelTrackerService : AccessibilityService() {
     private fun checkFrontNow(force: Boolean): Boolean {
         val now = System.currentTimeMillis()
         if (!force && !frontTracked && now - frontCheckedAt in 0 until FRONT_CACHE_MS) return false
-        val pkg = try {
-            val root = activeRootNoPrefetch()
-            val p = root?.packageName?.toString()
-            root?.recycleCompat()
-            p
-        } catch (e: Exception) {
-            null
-        }
+        val pkg = activePackage()
         val enabled = settings.enabledApps
         frontTracked = OverlayGate.isTrackedFront(pkg, enabled) &&
             OverlayGate.allAppWindowsTracked(appWindowPackages(), enabled)
@@ -639,6 +653,16 @@ class ReelTrackerService : AccessibilityService() {
         overlay?.hide()
         limitGuard?.update(null, limitState, settings, System.currentTimeMillis())
         scheduleFrontPoll()
+    }
+
+    /** Package of the active window (nothing else is read); null when unknown. */
+    private fun activePackage(): String? = try {
+        val root = activeRootNoPrefetch()
+        val p = root?.packageName?.toString()
+        root?.recycleCompat()
+        p
+    } catch (e: Exception) {
+        null
     }
 
     /** Root of the active window without prefetching its subtree (only the package is needed). */
@@ -802,7 +826,7 @@ class ReelTrackerService : AccessibilityService() {
         const val TAG = "ReelTrackerService"
         const val WATCHDOG_MS = 15_000L
         const val TIMER_SLACK_MS = 50L
-        const val WATCHDOG_WINDOW_ID = -1
+        const val UNKNOWN_WINDOW_ID = -1
 
         /** While a window is visible, how often the front app is re-checked. */
         const val FRONT_CHECK_MS = 500L

@@ -27,6 +27,32 @@ object WatcherPolicy {
         return if (screenOn && unlocked && trackedInFront) AccessState.ON else AccessState.OFF
     }
 
+    /** Poll this often for [FAST_WINDOW_MS] after the front app changed or the screen woke. */
+    const val FAST_POLL_MS = 300L
+
+    /** Poll this often while a tracked app is in front (service on): leaving it switches off. */
+    const val IN_APP_POLL_MS = 750L
+
+    /** Poll this often in any other app once nothing has changed for a while. */
+    const val IDLE_POLL_MS = 1_500L
+
+    /** How long polling stays fast after a front-app change or a wake. */
+    const val FAST_WINDOW_MS = 4_000L
+
+    /**
+     * Delay before the next front-app check. Fast just after the front app changed or the screen
+     * came on / was unlocked (times on one monotonic clock; negative means never, a time after
+     * [now] is ignored); at the in-app rate while the service is on; idle otherwise.
+     */
+    fun nextPollDelay(now: Long, lastFrontChangeAt: Long, wokeAt: Long, serviceOn: Boolean): Long {
+        val fast = listOf(lastFrontChangeAt, wokeAt).any { it >= 0 && now - it in 0 until FAST_WINDOW_MS }
+        return when {
+            fast -> FAST_POLL_MS
+            serviceOn -> IN_APP_POLL_MS
+            else -> IDLE_POLL_MS
+        }
+    }
+
     /** What to write to reach [desired]; null when already there, so the setting is not rewritten. */
     fun nextAction(desired: AccessState, currentlyEnabled: Boolean): Action? = when {
         desired == AccessState.ON && !currentlyEnabled -> Action.ENABLE
